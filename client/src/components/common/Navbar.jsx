@@ -135,6 +135,16 @@ function Navbar() {
                     Dashboard
                   </NavLink>
                 )}
+                {user?.role === 'organisation' && (
+                  <NavLink
+                    to="/organisation/dashboard"
+                    className={({ isActive }) =>
+                      `nav-link ${isActive ? 'is-active' : ''}`
+                    }
+                  >
+                    Org Dashboard
+                  </NavLink>
+                )}
                 <button
                   type="button"
                   className="nav-login-link"

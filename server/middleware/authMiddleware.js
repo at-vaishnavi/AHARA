@@ -77,7 +77,35 @@ function authorizeRoles(...allowedRoles) {
   };
 }
 
+/**
+ * Restricts route access to verified, active organisations.
+ * Blocks pending_verification and suspended organisation accounts.
+ */
+function requireVerifiedOrganisation(req, res, next) {
+  if (!req.user || req.user.role !== 'organisation') {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Only verified recipient organisations can perform this action.',
+    });
+  }
+  if (req.user.status === 'pending_verification') {
+    return res.status(403).json({
+      status: 'error',
+      message:
+        'Your organisation account is pending admin verification and cannot claim donations yet.',
+    });
+  }
+  if (req.user.status !== 'active') {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Your organisation account is not active.',
+    });
+  }
+  return next();
+}
+
 module.exports = {
   authenticateToken,
   authorizeRoles,
+  requireVerifiedOrganisation,
 };

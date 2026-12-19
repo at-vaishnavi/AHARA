@@ -51,11 +51,17 @@ const userSchema = new mongoose.Schema(
       businessName: { type: String, trim: true },
     },
     organisationDetails: {
-      organisationName: { type: String, trim: true },
-      organisationType: { type: String, trim: true },
-      registrationNumber: { type: String, trim: true },
+      organisationName: { type: String, trim: true, default: '' },
+      organisationType: { type: String, trim: true, default: '' },
+      description: { type: String, trim: true, maxlength: 500, default: '' },
+      registrationNumber: { type: String, trim: true, default: '' },
       capacityPortions: { type: Number },
-      dietaryPreference: { type: String, trim: true },
+      dietaryPreference: { type: String, trim: true, default: '' },
+      foodRequirements: { type: String, trim: true, maxlength: 300, default: '' },
+      location: {
+        lat: { type: Number, default: null },
+        lng: { type: Number, default: null },
+      },
     },
     volunteerDetails: {
       serviceArea: { type: String, trim: true },

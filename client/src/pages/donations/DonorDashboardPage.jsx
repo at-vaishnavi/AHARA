@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   CalendarClock,
-  CheckCircle2,
   Edit3,
   MapPin,
   Package,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import './DonationPages.css';
 
 const FILTER_TABS = [
@@ -36,10 +36,10 @@ function getStatusClass(status) {
 
 function DonorDashboardPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const [donations, setDonations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [feedback, setFeedback] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
   const [cancellingId, setCancellingId] = useState('');
 
@@ -81,22 +81,16 @@ function DonorDashboardPage() {
 
   const handleCancel = async (id, foodName) => {
     setCancellingId(id);
-    setFeedback(null);
     try {
       await api.patch(`/donations/${id}/cancel`);
       setDonations((prev) =>
         prev.map((d) => (d._id === id ? { ...d, status: 'Cancelled' } : d))
       );
-      setFeedback({
-        type: 'success',
-        message: `Donation "${foodName}" has been cancelled.`,
-      });
+      toast.success(`Donation "${foodName}" has been cancelled.`);
     } catch (err) {
-      setFeedback({
-        type: 'danger',
-        message:
-          err.response?.data?.message || 'Failed to cancel this donation.',
-      });
+      toast.error(
+        err.response?.data?.message || 'Failed to cancel this donation.'
+      );
     } finally {
       setCancellingId('');
     }
@@ -150,13 +144,6 @@ function DonorDashboardPage() {
             is no longer suitable for safe collection.
           </div>
         </div>
-
-        {feedback && (
-          <div className={`alert alert-${feedback.type}`} role="status">
-            <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <span>{feedback.message}</span>
-          </div>
-        )}
 
         <div
           className="composer-chips"

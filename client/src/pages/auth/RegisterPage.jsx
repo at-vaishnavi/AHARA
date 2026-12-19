@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Info, UserPlus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { AUTH_REDIRECT_KEY } from '../../components/common/ProtectedRoute';
 import { FadeIn } from '../../components/common/MotionPrimitives';
 import {
@@ -49,6 +50,7 @@ function readPendingRedirect(locationState) {
 
 function RegisterPage() {
   const { register } = useAuth();
+  const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const pending = readPendingRedirect(location.state);
@@ -165,6 +167,8 @@ function RegisterPage() {
         // Ignore storage errors
       }
 
+      toast.success(data.message || 'Account created successfully!');
+
       if (redirectTo) {
         navigate(redirectTo, { replace: true });
         return;
@@ -174,14 +178,15 @@ function RegisterPage() {
         data.user?.role === 'donor'
           ? '/donor/dashboard'
           : data.user?.role === 'organisation'
-            ? '/donations'
+            ? '/organisation/dashboard'
             : '/';
       navigate(defaultDest, { replace: true });
     } catch (err) {
-      setApiError(
+      const msg =
         err.response?.data?.message ||
-          'Registration failed. Please review your details and try again.'
-      );
+        'Registration failed. Please review your details and try again.';
+      setApiError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }

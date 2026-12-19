@@ -6,10 +6,14 @@ const {
   getDonationById,
   updateDonation,
   cancelDonation,
+  requestDonation,
+  acceptDonation,
+  rejectDonation,
 } = require('../controllers/donationController');
 const {
   authenticateToken,
   authorizeRoles,
+  requireVerifiedOrganisation,
 } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -24,6 +28,24 @@ router.patch(
   authenticateToken,
   authorizeRoles('donor'),
   cancelDonation
+);
+router.post(
+  '/:id/request',
+  authenticateToken,
+  requireVerifiedOrganisation,
+  requestDonation
+);
+router.post(
+  '/:id/accept',
+  authenticateToken,
+  requireVerifiedOrganisation,
+  acceptDonation
+);
+router.post(
+  '/:id/reject',
+  authenticateToken,
+  requireVerifiedOrganisation,
+  rejectDonation
 );
 
 module.exports = router;

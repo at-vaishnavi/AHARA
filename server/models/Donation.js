@@ -83,6 +83,10 @@ const donationSchema = new mongoose.Schema(
       trim: true,
       maxlength: 120,
     },
+    location: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+    },
     fullAddress: {
       type: String,
       required: [true, 'Exact pickup address is required.'],
@@ -118,6 +122,16 @@ const donationSchema = new mongoose.Schema(
     claimedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
+      default: null,
+    },
+    rejectedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
+    acceptedAt: {
+      type: Date,
       default: null,
     },
     status: {

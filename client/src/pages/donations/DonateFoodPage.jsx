@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Info } from 'lucide-react';
 import api from '../../services/api';
+import { useToast } from '../../context/ToastContext';
 import './DonationPages.css';
 
 const ALLERGEN_OPTIONS = [
@@ -25,6 +26,8 @@ const INITIAL_FORM = {
   allergens: [],
   imageUrl: '',
   areaName: '',
+  lat: '',
+  lng: '',
   fullAddress: '',
   pickupStart: '',
   pickupDeadline: '',
@@ -42,6 +45,8 @@ function toDateTimeLocal(isoStr) {
 function DonateFoodPage() {
   const [searchParams] = useSearchParams();
   const editId = searchParams.get('edit');
+  const navigate = useNavigate();
+  const toast = useToast();
 
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState(INITIAL_FORM);
@@ -192,16 +197,30 @@ function DonateFoodPage() {
       isUntouchedConfirmed: formData.isUntouchedConfirmed,
     };
 
+    if (formData.lat !== '' && formData.lng !== '') {
+      payload.location = {
+        lat: Number(formData.lat),
+        lng: Number(formData.lng),
+      };
+    }
+
     try {
       const { data } = editId
         ? await api.patch(`/donations/${editId}`, payload)
         : await api.post('/donations', payload);
-      setSavedDonation(data.donation);
-    } catch (err) {
-      setApiError(
-        err.response?.data?.message ||
-          'Unable to save donation. Please review your details and try again.'
+      toast.success(
+        data.message ||
+          (editId
+            ? 'Donation updated successfully.'
+            : 'Surplus food donation listed successfully (FREE).')
       );
+      navigate('/donor/dashboard', { replace: true });
+    } catch (err) {
+      const msg =
+        err.response?.data?.message ||
+        'Unable to save donation. Please review your details and try again.';
+      setApiError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -567,6 +586,39 @@ function DonateFoodPage() {
                   claims the donation.
                 </span>
                 {errors.fullAddress && <span className="form-error">{errors.fullAddress}</span>}
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="area-lat">
+                    Approximate Latitude (Optional Map Pin)
+                  </label>
+                  <input
+                    id="area-lat"
+                    name="lat"
+                    type="number"
+                    step="any"
+                    className="form-input"
+                    placeholder="e.g. 12.9784"
+                    value={formData.lat}
+                    onChange={handleChange}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="area-lng">
+                    Approximate Longitude (Optional Map Pin)
+                  </label>
+                  <input
+                    id="area-lng"
+                    name="lng"
+                    type="number"
+                    step="any"
+                    className="form-input"
+                    placeholder="e.g. 77.6408"
+                    value={formData.lng}
+                    onChange={handleChange}
+                  />
+                </div>
               </div>
 
               <div className="form-row-2">

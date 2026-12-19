@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import MainLayout from './layouts/MainLayout';
 import HomePage from './pages/public/HomePage';
@@ -15,6 +16,7 @@ import RegisterPage from './pages/auth/RegisterPage';
 import DonateFoodPage from './pages/donations/DonateFoodPage';
 import FindFoodPage from './pages/donations/FindFoodPage';
 import DonorDashboardPage from './pages/donations/DonorDashboardPage';
+import OrganisationDashboardPage from './pages/organisations/OrganisationDashboardPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -29,8 +31,9 @@ function ScrollToTop() {
 function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <AuthProvider>
-        <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
           <ScrollToTop />
           <Routes>
             <Route element={<MainLayout />}>
@@ -58,6 +61,17 @@ function App() {
                 }
               />
               <Route
+                path="/organisation/dashboard"
+                element={
+                  <ProtectedRoute
+                    allowedRoles={['organisation']}
+                    reason="Please log in as a recipient organisation to view your dashboard."
+                  >
+                    <OrganisationDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/donations"
                 element={
                   <ProtectedRoute reason="Please log in or create an account to explore available food donations.">
@@ -76,6 +90,7 @@ function App() {
           </Routes>
         </BrowserRouter>
       </AuthProvider>
+      </ToastProvider>
     </MotionConfig>
   );
 }

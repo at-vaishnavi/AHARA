@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Clock,
@@ -6,9 +7,12 @@ import {
   MapPin,
   Package,
   ShieldAlert,
+  XCircle,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import DiscoveryMap from '../../components/donations/DiscoveryMap';
 import './DonationPages.css';
 
 function formatDateTime(val) {
@@ -19,7 +23,10 @@ function formatDateTime(val) {
 
 function FindFoodPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
   const [donations, setDonations] = useState([]);
+  const [orgLocations, setOrgLocations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -28,25 +35,32 @@ function FindFoodPage() {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [selectedItem, setSelectedItem] = useState(null);
+  const [busyId, setBusyId] = useState('');
 
   const isPendingOrganisation =
     user?.role === 'organisation' && user?.status === 'pending_verification';
+  const isVerifiedOrganisation =
+    user?.role === 'organisation' && user?.status === 'active';
 
   const fetchDonations = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const { data } = await api.get('/donations', {
-        params: {
-          page,
-          limit: 9,
-          category: categoryFilter,
-          dietaryType: dietaryFilter,
-          search: search.trim() || undefined,
-        },
-      });
-      setDonations(data.donations || []);
-      setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
+      const [donRes, orgRes] = await Promise.all([
+        api.get('/donations', {
+          params: {
+            page,
+            limit: 9,
+            category: categoryFilter,
+            dietaryType: dietaryFilter,
+            search: search.trim() || undefined,
+          },
+        }),
+        api.get('/organisations/locations').catch(() => ({ data: { organisations: [] } })),
+      ]);
+      setDonations(donRes.data.donations || []);
+      setPagination(donRes.data.pagination || { page: 1, totalPages: 1, total: 0 });
+      setOrgLocations(orgRes.data.organisations || []);
     } catch (err) {
       setError(
         err.response?.data?.message || 'Unable to load available donations.'
@@ -60,18 +74,22 @@ function FindFoodPage() {
     let active = true;
     (async () => {
       try {
-        const { data } = await api.get('/donations', {
-          params: {
-            page,
-            limit: 9,
-            category: categoryFilter,
-            dietaryType: dietaryFilter,
-            search: search.trim() || undefined,
-          },
-        });
+        const [donRes, orgRes] = await Promise.all([
+          api.get('/donations', {
+            params: {
+              page,
+              limit: 9,
+              category: categoryFilter,
+              dietaryType: dietaryFilter,
+              search: search.trim() || undefined,
+            },
+          }),
+          api.get('/organisations/locations').catch(() => ({ data: { organisations: [] } })),
+        ]);
         if (active) {
-          setDonations(data.donations || []);
-          setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
+          setDonations(donRes.data.donations || []);
+          setPagination(donRes.data.pagination || { page: 1, totalPages: 1, total: 0 });
+          setOrgLocations(orgRes.data.organisations || []);
         }
       } catch (err) {
         if (active) {
@@ -87,6 +105,26 @@ function FindFoodPage() {
       active = false;
     };
   }, [page, categoryFilter, dietaryFilter, search]);
+
+  const handleOrgAction = async (id, action) => {
+    setBusyId(id);
+    try {
+      const { data } = await api.post(`/donations/${id}/${action}`);
+      if (action === 'accept' && data.donation) {
+        toast.success(
+          `${data.message} Pickup address unlocked on your Organisation Dashboard.`
+        );
+        navigate('/organisation/dashboard');
+      } else if (action === 'reject') {
+        setDonations((prev) => prev.filter((d) => d._id !== id));
+        toast.success(data.message || 'Donation declined.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || `Unable to ${action} donation.`);
+    } finally {
+      setBusyId('');
+    }
+  };
 
   const clearFilters = () => {
     setSearch('');
@@ -104,7 +142,7 @@ function FindFoodPage() {
           <p>
             Browse non-expired, untouched surplus food shared for free by donors.
             Exact private pickup addresses remain hidden until a verified
-            organisation claims a listing.
+            organisation accepts a listing.
           </p>
         </div>
 
@@ -114,7 +152,7 @@ function FindFoodPage() {
             <div>
               <strong>Account Pending Verification:</strong> Your organisation
               registration is awaiting admin approval. You can browse available
-              listings, and claim/request actions will unlock once verified.
+              listings, and Accept / Reject actions will unlock once verified.
             </div>
           </div>
         )}
@@ -127,6 +165,8 @@ function FindFoodPage() {
             Recipient organisations must inspect every delivery upon arrival.
           </div>
         </div>
+
+        <DiscoveryMap donations={donations} organisations={orgLocations} />
 
         <div className="filters-bar">
           <div>
@@ -241,95 +281,122 @@ function FindFoodPage() {
         {!loading && !error && donations.length > 0 && (
           <>
             <div className="donation-cards-grid">
-              {donations.map((item) => (
-                <article key={item._id} className="donation-card">
-                  {item.imageUrl && (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.foodName}
-                      style={{
-                        width: '100%',
-                        height: '160px',
-                        objectFit: 'cover',
-                        borderRadius: 'var(--radius-md)',
-                        marginBottom: '0.5rem',
-                      }}
-                    />
-                  )}
+              {donations.map((item) => {
+                const isAccepted = item.status === 'Accepted';
 
-                  <div className="donation-card-top">
-                    <span className="status-badge status-available">
-                      {item.status}
-                    </span>
-                    <span className="status-badge status-available">FREE</span>
-                  </div>
+                return (
+                  <article key={item._id} className="donation-card">
+                    {item.imageUrl && (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.foodName}
+                        style={{
+                          width: '100%',
+                          height: '160px',
+                          objectFit: 'cover',
+                          borderRadius: 'var(--radius-md)',
+                          marginBottom: '0.5rem',
+                        }}
+                      />
+                    )}
 
-                  <h3>{item.foodName}</h3>
-                  {item.description && (
-                    <p style={{ fontSize: '0.9rem', margin: 0 }}>
-                      {item.description}
-                    </p>
-                  )}
-
-                  <div className="donation-meta-list">
-                    <div>
-                      <Package size={15} />
-                      <span>
-                        {item.quantity} ({item.portions} portions) •{' '}
-                        {item.dietaryType}
+                    <div className="donation-card-top">
+                      <span className="status-badge status-available">
+                        {item.status}
                       </span>
+                      <span className="status-badge status-available">FREE</span>
                     </div>
-                    <div>
-                      <MapPin size={15} />
-                      <span>
-                        {item.areaName} (exact address shared on claim)
-                      </span>
-                    </div>
-                    <div>
-                      <Clock size={15} />
-                      <span>
-                        Collect before: {formatDateTime(item.pickupDeadline)}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="donation-card-actions">
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() =>
-                        setSelectedItem(
-                          selectedItem?._id === item._id ? null : item
-                        )
-                      }
-                    >
-                      {selectedItem?._id === item._id
-                        ? 'Hide Details'
-                        : 'View Details'}
-                    </button>
-                  </div>
+                    <h3>{item.foodName}</h3>
+                    {item.description && (
+                      <p style={{ fontSize: '0.9rem', margin: 0 }}>
+                        {item.description}
+                      </p>
+                    )}
 
-                  {selectedItem?._id === item._id && (
-                    <div className="review-block" style={{ marginTop: '0.5rem' }}>
-                      <dl className="review-dl">
-                        <dt>Category</dt>
-                        <dd>{item.category}</dd>
-                        <dt>Prepared At</dt>
-                        <dd>{formatDateTime(item.preparedAt)}</dd>
-                        <dt>Storage &amp; Handling</dt>
-                        <dd>{item.storageNeeds}</dd>
-                        <dt>Allergens</dt>
-                        <dd>{(item.allergens || []).join(', ')}</dd>
-                        <dt>Pickup Window</dt>
-                        <dd>
-                          {formatDateTime(item.pickupStart)} →{' '}
-                          {formatDateTime(item.pickupDeadline)}
-                        </dd>
-                      </dl>
+                    <div className="donation-meta-list">
+                      <div>
+                        <Package size={15} />
+                        <span>
+                          {item.quantity} ({item.portions} portions) •{' '}
+                          {item.dietaryType}
+                        </span>
+                      </div>
+                      <div>
+                        <MapPin size={15} />
+                        <span>
+                          {isAccepted && item.fullAddress
+                            ? `${item.areaName} — ${item.fullAddress}`
+                            : `${item.areaName} (exact address shared on acceptance)`}
+                        </span>
+                      </div>
+                      <div>
+                        <Clock size={15} />
+                        <span>
+                          Collect before: {formatDateTime(item.pickupDeadline)}
+                        </span>
+                      </div>
                     </div>
-                  )}
-                </article>
-              ))}
+
+                    <div className="donation-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() =>
+                          setSelectedItem(
+                            selectedItem?._id === item._id ? null : item
+                          )
+                        }
+                      >
+                        {selectedItem?._id === item._id
+                          ? 'Hide Details'
+                          : 'View Details'}
+                      </button>
+
+                      {isVerifiedOrganisation && !isAccepted && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={busyId === item._id}
+                            onClick={() => handleOrgAction(item._id, 'accept')}
+                          >
+                            {busyId === item._id ? 'Working...' : 'Accept'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={busyId === item._id}
+                            onClick={() => handleOrgAction(item._id, 'reject')}
+                          >
+                            <XCircle size={14} /> Reject
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {selectedItem?._id === item._id && (
+                      <div className="review-block" style={{ marginTop: '0.5rem' }}>
+                        <dl className="review-dl">
+                          <dt>Category</dt>
+                          <dd>{item.category}</dd>
+                          <dt>Prepared At</dt>
+                          <dd>{formatDateTime(item.preparedAt)}</dd>
+                          <dt>Storage &amp; Handling</dt>
+                          <dd>{item.storageNeeds}</dd>
+                          <dt>Allergens</dt>
+                          <dd>{(item.allergens || []).join(', ')}</dd>
+                          <dt>Pickup Window</dt>
+                          <dd>
+                            {formatDateTime(item.pickupStart)} →{' '}
+                            {formatDateTime(item.pickupDeadline)}
+                          </dd>
+                        </dl>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
 
             {pagination.totalPages > 1 && (

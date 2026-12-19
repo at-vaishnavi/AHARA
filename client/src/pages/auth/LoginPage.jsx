@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Info, LogIn } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { AUTH_REDIRECT_KEY } from '../../components/common/ProtectedRoute';
 import { FadeIn } from '../../components/common/MotionPrimitives';
 import './AuthPages.css';
@@ -20,6 +21,7 @@ function readPendingRedirect(locationState) {
 
 function LoginPage() {
   const { login } = useAuth();
+  const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const pending = readPendingRedirect(location.state);
@@ -86,6 +88,8 @@ function LoginPage() {
         // Ignore storage errors
       }
 
+      toast.success(`Welcome back, ${data.user?.name || 'User'}!`);
+
       if (redirectTo) {
         navigate(redirectTo, { replace: true });
         return;
@@ -95,14 +99,15 @@ function LoginPage() {
         data.user?.role === 'donor'
           ? '/donor/dashboard'
           : data.user?.role === 'organisation'
-            ? '/donations'
+            ? '/organisation/dashboard'
             : '/';
       navigate(defaultDest, { replace: true });
     } catch (err) {
-      setApiError(
+      const msg =
         err.response?.data?.message ||
-          'Unable to log in. Please check your credentials and try again.'
-      );
+        'Unable to log in. Please check your credentials and try again.';
+      setApiError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }

@@ -54,6 +54,33 @@ function validateDonationInput(body) {
   const areaName = String(body.areaName || '').trim();
   const fullAddress = String(body.fullAddress || '').trim();
   const imageUrl = String(body.imageUrl || '').trim();
+
+  let location = { lat: null, lng: null };
+  if (
+    body.location &&
+    body.location.lat !== undefined &&
+    body.location.lat !== null &&
+    body.location.lat !== '' &&
+    body.location.lng !== undefined &&
+    body.location.lng !== null &&
+    body.location.lng !== ''
+  ) {
+    const lat = Number(body.location.lat);
+    const lng = Number(body.location.lng);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return {
+        error: 'Donation coordinates must be valid latitude (-90 to 90) and longitude (-180 to 180).',
+      };
+    }
+    location = { lat, lng };
+  }
   const allergens = Array.isArray(body.allergens)
     ? body.allergens.map((a) => String(a).trim()).filter(Boolean)
     : [];
@@ -168,6 +195,7 @@ function validateDonationInput(body) {
       allergens,
       imageUrl,
       areaName,
+      location,
       fullAddress,
       pickupStart,
       pickupDeadline,
@@ -229,6 +257,10 @@ async function getAvailableDonations(req, res, next) {
       status: 'Available',
       pickupDeadline: { $gt: now },
     };
+
+    if (req.user && req.user.role === 'organisation') {
+      filter.rejectedBy = { $ne: req.user._id };
+    }
 
     if (req.query.category && req.query.category !== 'All') {
       filter.category = String(req.query.category);
@@ -440,6 +472,178 @@ async function cancelDonation(req, res, next) {
   }
 }
 
+/**
+ * POST /api/donations/:id/request
+ * Verified organisation atomically requests an Available, non-expired donation.
+ */
+async function requestDonation(req, res, next) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid donation ID.' });
+    }
+
+    await syncExpiredDonations({ _id: req.params.id });
+
+    const now = new Date();
+    const updated = await Donation.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        status: 'Available',
+        pickupDeadline: { $gt: now },
+      },
+      {
+        $set: {
+          status: 'Requested',
+          claimedBy: req.user._id,
+        },
+      },
+      { new: true }
+    );
+
+    if (!updated) {
+      const existing = await Donation.findById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ status: 'error', message: 'Donation not found.' });
+      }
+      if (existing.status === 'Expired' || new Date(existing.pickupDeadline) <= now) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'This donation has expired and can no longer be requested.',
+        });
+      }
+      return res.status(409).json({
+        status: 'error',
+        message: 'This donation has already been requested or accepted.',
+      });
+    }
+
+    return res.status(200).json({
+      status: 'success',
+      message: 'Donation requested. Accept it to confirm collection and unlock pickup details.',
+      donation: sanitizePublicDonation(updated),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * POST /api/donations/:id/accept
+ * Verified organisation atomically accepts an Available (or self-Requested)
+ * non-expired donation, preventing duplicate claims and revealing fullAddress.
+ */
+async function acceptDonation(req, res, next) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid donation ID.' });
+    }
+
+    await syncExpiredDonations({ _id: req.params.id });
+
+    const now = new Date();
+    const updated = await Donation.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        pickupDeadline: { $gt: now },
+        $or: [
+          { status: 'Available' },
+          { status: 'Requested', claimedBy: req.user._id },
+        ],
+      },
+      {
+        $set: {
+          status: 'Accepted',
+          claimedBy: req.user._id,
+          acceptedAt: now,
+        },
+      },
+      { new: true }
+    ).populate('donor', 'name phone donorDetails');
+
+    if (!updated) {
+      const existing = await Donation.findById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ status: 'error', message: 'Donation not found.' });
+      }
+      if (existing.status === 'Expired' || new Date(existing.pickupDeadline) <= now) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'This donation has passed its safe collection deadline and cannot be accepted.',
+        });
+      }
+      return res.status(409).json({
+        status: 'error',
+        message: 'Another organisation has already claimed this donation.',
+      });
+    }
+
+    return res.status(200).json({
+      status: 'success',
+      message: 'Donation accepted. Exact pickup address is now unlocked.',
+      donation: updated,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * POST /api/donations/:id/reject
+ * Verified organisation declines an Available donation (hiding it from its feed)
+ * or releases its own Requested donation back to Available.
+ */
+async function rejectDonation(req, res, next) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid donation ID.' });
+    }
+
+    await syncExpiredDonations({ _id: req.params.id });
+
+    const donation = await Donation.findById(req.params.id);
+    if (!donation) {
+      return res.status(404).json({ status: 'error', message: 'Donation not found.' });
+    }
+
+    if (
+      donation.status === 'Requested' &&
+      donation.claimedBy &&
+      donation.claimedBy.toString() === req.user._id.toString()
+    ) {
+      donation.status = 'Available';
+      donation.claimedBy = null;
+      if (!donation.rejectedBy.some((id) => id.toString() === req.user._id.toString())) {
+        donation.rejectedBy.push(req.user._id);
+      }
+      await donation.save();
+
+      return res.status(200).json({
+        status: 'success',
+        message: 'Request declined and donation returned to Available.',
+        donation: sanitizePublicDonation(donation),
+      });
+    }
+
+    if (donation.status === 'Available') {
+      await Donation.updateOne(
+        { _id: donation._id },
+        { $addToSet: { rejectedBy: req.user._id } }
+      );
+      return res.status(200).json({
+        status: 'success',
+        message: 'Donation declined and hidden from your organisation feed.',
+      });
+    }
+
+    return res.status(409).json({
+      status: 'error',
+      message: `Donations with status "${donation.status}" cannot be rejected.`,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   createDonation,
   getAvailableDonations,
@@ -447,4 +651,7 @@ module.exports = {
   getDonationById,
   updateDonation,
   cancelDonation,
+  requestDonation,
+  acceptDonation,
+  rejectDonation,
 };
