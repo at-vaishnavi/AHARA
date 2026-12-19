@@ -14,6 +14,7 @@ import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import DonateFoodPage from './pages/donations/DonateFoodPage';
 import FindFoodPage from './pages/donations/FindFoodPage';
+import DonorDashboardPage from './pages/donations/DonorDashboardPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -37,8 +38,22 @@ function App() {
               <Route
                 path="/donate"
                 element={
-                  <ProtectedRoute reason="Please log in or create an account to share surplus food with the community.">
+                  <ProtectedRoute
+                    allowedRoles={['donor']}
+                    reason="Please log in or create an account to share surplus food with the community."
+                  >
                     <DonateFoodPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/donor/dashboard"
+                element={
+                  <ProtectedRoute
+                    allowedRoles={['donor']}
+                    reason="Please log in as a donor to manage your surplus food donations."
+                  >
+                    <DonorDashboardPage />
                   </ProtectedRoute>
                 }
               />

@@ -124,16 +124,28 @@ function Navbar() {
 
           <div className="navbar-actions">
             {isAuthenticated ? (
-              <button
-                type="button"
-                className="nav-login-link"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-                onClick={logout}
-                title={`Signed in as ${user?.email}`}
-              >
-                <span>{user?.name}</span>
-                <LogOut size={15} />
-              </button>
+              <>
+                {user?.role === 'donor' && (
+                  <NavLink
+                    to="/donor/dashboard"
+                    className={({ isActive }) =>
+                      `nav-link ${isActive ? 'is-active' : ''}`
+                    }
+                  >
+                    Dashboard
+                  </NavLink>
+                )}
+                <button
+                  type="button"
+                  className="nav-login-link"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  onClick={logout}
+                  title={`Signed in as ${user?.email}`}
+                >
+                  <span>{user?.name}</span>
+                  <LogOut size={15} />
+                </button>
+              </>
             ) : (
               <Link to="/login" className="nav-login-link">
                 Login

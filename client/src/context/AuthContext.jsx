@@ -1,60 +1,115 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState } from 'react';
-
-const SESSION_KEY = 'ahara_preview_session';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import api, { TOKEN_KEY } from '../services/api';
 
 const AuthContext = createContext({
   user: null,
   isAuthenticated: false,
-  loginPreview: () => {},
-  registerPreview: () => {},
+  authLoading: false,
+  login: async () => ({}),
+  register: async () => ({}),
   logout: () => {},
+  refreshUser: async () => null,
 });
 
-function readStoredSession() {
+function hasStoredToken() {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
+    return Boolean(localStorage.getItem(TOKEN_KEY));
   } catch {
-    return null;
+    return false;
   }
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(readStoredSession);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(hasStoredToken);
 
-  const loginPreview = ({ email, role = 'Donor' }) => {
-    const nextUser = {
-      email,
-      name: email.split('@')[0],
-      role,
-    };
-    setUser(nextUser);
+  const refreshUser = useCallback(async () => {
     try {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(nextUser));
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (!token) {
+        setUser(null);
+        setAuthLoading(false);
+        return null;
+      }
+
+      const { data } = await api.get('/auth/me');
+      setUser(data.user || null);
+      return data.user || null;
     } catch {
-      // Ignore storage quota errors
+      try {
+        localStorage.removeItem(TOKEN_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      setUser(null);
+      return null;
+    } finally {
+      setAuthLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const token = localStorage.getItem(TOKEN_KEY);
+        if (!token) {
+          if (active) {
+            setUser(null);
+            setAuthLoading(false);
+          }
+          return;
+        }
+
+        const { data } = await api.get('/auth/me');
+        if (active) {
+          setUser(data.user || null);
+        }
+      } catch {
+        try {
+          localStorage.removeItem(TOKEN_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        if (active) setUser(null);
+      } finally {
+        if (active) setAuthLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = async ({ email, password }) => {
+    const { data } = await api.post('/auth/login', { email, password });
+    try {
+      localStorage.setItem(TOKEN_KEY, data.token);
+    } catch {
+      // Ignore storage errors
+    }
+    setUser(data.user);
+    return data;
   };
 
-  const registerPreview = ({ email, fullName, role }) => {
-    const nextUser = {
-      email,
-      name: fullName || email.split('@')[0],
-      role,
-    };
-    setUser(nextUser);
+  const register = async (payload) => {
+    const { data } = await api.post('/auth/register', payload);
     try {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(nextUser));
+      localStorage.setItem(TOKEN_KEY, data.token);
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
     }
+    setUser(data.user);
+    return data;
   };
 
   const logout = () => {
     setUser(null);
     try {
-      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(TOKEN_KEY);
     } catch {
       // Ignore storage errors
     }
@@ -65,9 +120,11 @@ export function AuthProvider({ children }) {
       value={{
         user,
         isAuthenticated: Boolean(user),
-        loginPreview,
-        registerPreview,
+        authLoading,
+        login,
+        register,
         logout,
+        refreshUser,
       }}
     >
       {children}

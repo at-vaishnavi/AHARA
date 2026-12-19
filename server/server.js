@@ -1,10 +1,13 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const express = require('express');
 const cors = require('cors');
 const env = require('./config/env');
 const connectDB = require('./config/db');
 const healthRoutes = require('./routes/healthRoutes');
+const authRoutes = require('./routes/authRoutes');
+const donationRoutes = require('./routes/donationRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
 const app = express();
@@ -20,8 +23,10 @@ app.use(
 // Parse incoming JSON request bodies
 app.use(express.json());
 
-// Health-check endpoint
+// API routes
 app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/donations', donationRoutes);
 
 // 404 and global error handlers
 app.use(notFoundHandler);
@@ -41,4 +46,9 @@ async function startServer() {
   }
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;
+module.exports.startServer = startServer;

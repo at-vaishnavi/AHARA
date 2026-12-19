@@ -19,7 +19,7 @@ function readPendingRedirect(locationState) {
 }
 
 function LoginPage() {
-  const { loginPreview } = useAuth();
+  const { login } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const pending = readPendingRedirect(location.state);
@@ -32,7 +32,8 @@ function LoginPage() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
-  const [statusMessage, setStatusMessage] = useState('');
+  const [apiError, setApiError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -40,8 +41,8 @@ function LoginPage() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
-    if (statusMessage) {
-      setStatusMessage('');
+    if (apiError) {
+      setApiError('');
     }
   };
 
@@ -62,7 +63,7 @@ function LoginPage() {
     return nextErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
@@ -70,23 +71,41 @@ function LoginPage() {
       return;
     }
 
-    loginPreview({ email: formData.email.trim() });
+    setSubmitting(true);
+    setApiError('');
 
     try {
-      sessionStorage.removeItem(AUTH_REDIRECT_KEY);
-    } catch {
-      // Ignore storage errors
-    }
+      const data = await login({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
 
-    if (redirectTo) {
-      navigate(redirectTo, { replace: true });
-      return;
-    }
+      try {
+        sessionStorage.removeItem(AUTH_REDIRECT_KEY);
+      } catch {
+        // Ignore storage errors
+      }
 
-    // Phase 1/preview session only; backend JWT login is added in Phase 2.
-    setStatusMessage(
-      'Preview session active. Backend JWT authentication will be connected in Phase 2.'
-    );
+      if (redirectTo) {
+        navigate(redirectTo, { replace: true });
+        return;
+      }
+
+      const defaultDest =
+        data.user?.role === 'donor'
+          ? '/donor/dashboard'
+          : data.user?.role === 'organisation'
+            ? '/donations'
+            : '/';
+      navigate(defaultDest, { replace: true });
+    } catch (err) {
+      setApiError(
+        err.response?.data?.message ||
+          'Unable to log in. Please check your credentials and try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -109,10 +128,10 @@ function LoginPage() {
               </div>
             )}
 
-            {statusMessage && (
-              <div className="alert alert-success" role="status">
+            {apiError && (
+              <div className="alert alert-danger" role="alert">
                 <Info size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>{statusMessage}</span>
+                <span>{apiError}</span>
               </div>
             )}
 
@@ -162,8 +181,12 @@ function LoginPage() {
                 {errors.password && <span className="form-error">{errors.password}</span>}
               </div>
 
-              <button type="submit" className="btn btn-primary btn-full">
-                Log In
+              <button
+                type="submit"
+                className="btn btn-primary btn-full"
+                disabled={submitting}
+              >
+                {submitting ? 'Logging In...' : 'Log In'}
               </button>
             </form>
 

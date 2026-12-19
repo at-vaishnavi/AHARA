@@ -1,142 +1,99 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
-  CheckCircle2,
   Clock,
   Info,
   MapPin,
   Package,
+  ShieldAlert,
 } from 'lucide-react';
+import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import './DonationPages.css';
 
-// Clearly labelled demo data until Phase 2 backend API is connected
-const DEMO_DONATIONS = [
-  {
-    id: 'demo-1',
-    foodName: 'Vegetable Pulao & Dal Tadka',
-    category: 'Cooked Meal',
-    dietaryType: 'Vegetarian',
-    quantity: '25 portions',
-    area: 'Indiranagar',
-    approximateLocation: 'Indiranagar Area (exact address shared on claim)',
-    pickupDeadline: 'Today, 9:30 PM',
-    storage: 'Hot / Insulated Container',
-    allergens: 'Dairy (ghee)',
-    status: 'Available',
-  },
-  {
-    id: 'demo-2',
-    foodName: 'Packed Chapati & Paneer Curry Boxes',
-    category: 'Cooked Meal',
-    dietaryType: 'Vegetarian',
-    quantity: '12 meal boxes',
-    area: 'Jayanagar',
-    approximateLocation: 'Jayanagar 4th Block Area',
-    pickupDeadline: 'Today, 8:45 PM',
-    storage: 'Room Temperature (Covered)',
-    allergens: 'Gluten, Dairy',
-    status: 'Available',
-  },
-  {
-    id: 'demo-3',
-    foodName: 'Chicken Biryani Catering Tray (Unserved)',
-    category: 'Cooked Meal',
-    dietaryType: 'Non-Vegetarian',
-    quantity: '30 portions',
-    area: 'Koramangala',
-    approximateLocation: 'Koramangala Area',
-    pickupDeadline: 'Today, 8:00 PM',
-    storage: 'Hot / Insulated Container',
-    allergens: 'Not sure / May contain traces',
-    status: 'Already Claimed',
-  },
-  {
-    id: 'demo-4',
-    foodName: 'Whole Wheat Bread Loaves (Unopened)',
-    category: 'Baked Goods',
-    dietaryType: 'Vegetarian',
-    quantity: '10 loaves',
-    area: 'Malleswaram',
-    approximateLocation: 'Malleswaram Area',
-    pickupDeadline: 'Ended at 11:00 AM',
-    storage: 'Room Temperature (Covered)',
-    allergens: 'Gluten / Wheat',
-    status: 'Expired',
-  },
-];
+function formatDateTime(val) {
+  if (!val) return '—';
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleString();
+}
 
 function FindFoodPage() {
-  const [donations, setDonations] = useState(DEMO_DONATIONS);
+  const { user } = useAuth();
+  const [donations, setDonations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
-  const [locationFilter, setLocationFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('Available');
-  const [selectedId, setSelectedId] = useState(null);
-  const [viewMode, setViewMode] = useState('normal');
-  const [claimFeedback, setClaimFeedback] = useState(null);
+  const [dietaryFilter, setDietaryFilter] = useState('All');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [selectedItem, setSelectedItem] = useState(null);
 
-  const filtered = donations.filter((item) => {
-    const matchesSearch =
-      item.foodName.toLowerCase().includes(search.toLowerCase()) ||
-      item.approximateLocation.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory =
-      categoryFilter === 'All' || item.category === categoryFilter;
-    const matchesLocation =
-      locationFilter === 'All' || item.area === locationFilter;
-    const matchesStatus =
-      statusFilter === 'All' || item.status === statusFilter;
-    return matchesSearch && matchesCategory && matchesLocation && matchesStatus;
-  });
+  const isPendingOrganisation =
+    user?.role === 'organisation' && user?.status === 'pending_verification';
 
-  const { isAuthenticated } = useAuth();
-
-  const handleClaim = (item) => {
-    if (item.status === 'Already Claimed') {
-      setClaimFeedback({
-        type: 'warning',
-        message: `Another organisation claimed "${item.foodName}" first.`,
+  const fetchDonations = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.get('/donations', {
+        params: {
+          page,
+          limit: 9,
+          category: categoryFilter,
+          dietaryType: dietaryFilter,
+          search: search.trim() || undefined,
+        },
       });
-      return;
+      setDonations(data.donations || []);
+      setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
+    } catch (err) {
+      setError(
+        err.response?.data?.message || 'Unable to load available donations.'
+      );
+    } finally {
+      setLoading(false);
     }
-    if (item.status === 'Expired') {
-      setClaimFeedback({
-        type: 'danger',
-        message: `"${item.foodName}" is past its safe collection deadline and cannot be claimed.`,
-      });
-      return;
-    }
-    if (!isAuthenticated) {
-      setClaimFeedback({
-        type: 'warning',
-        needsAuth: true,
-        message: `Please log in or register as a verified recipient organisation to claim "${item.foodName}".`,
-      });
-      return;
-    }
+  }, [page, categoryFilter, dietaryFilter, search]);
 
-    setDonations((prev) =>
-      prev.map((d) =>
-        d.id === item.id ? { ...d, status: 'Already Claimed' } : d
-      )
-    );
-    setClaimFeedback({
-      type: 'success',
-      message: `Demo claim recorded for "${item.foodName}". In production, the donor's exact pickup address and messaging will unlock.`,
-    });
-  };
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data } = await api.get('/donations', {
+          params: {
+            page,
+            limit: 9,
+            category: categoryFilter,
+            dietaryType: dietaryFilter,
+            search: search.trim() || undefined,
+          },
+        });
+        if (active) {
+          setDonations(data.donations || []);
+          setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.message || 'Unable to load available donations.'
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [page, categoryFilter, dietaryFilter, search]);
 
-  const resetToAvailable = () => {
+  const clearFilters = () => {
     setSearch('');
     setCategoryFilter('All');
-    setLocationFilter('All');
-    setStatusFilter('Available');
-    setViewMode('normal');
-    setClaimFeedback(null);
+    setDietaryFilter('All');
+    setPage(1);
   };
-
-  const selectedItem = donations.find((d) => d.id === selectedId);
 
   return (
     <section className="journey-page">
@@ -145,226 +102,266 @@ function FindFoodPage() {
           <span className="section-tag">Find Available Food</span>
           <h1>Available Surplus Donations</h1>
           <p>
-            Verified recipient organisations can filter nearby donations by
-            category, area, and availability. Private street addresses remain
-            hidden on public listings.
+            Browse non-expired, untouched surplus food shared for free by donors.
+            Exact private pickup addresses remain hidden until a verified
+            organisation claims a listing.
           </p>
         </div>
 
-        <div className="alert alert-warning">
-          <Info size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
-          <div>
-            <strong>Demo Data Preview:</strong> These sample listings
-            demonstrate filtering, detail inspection, and claim states until
-            Phase 2 backend persistence is connected.
-          </div>
-        </div>
-
-        {claimFeedback && (
-          <div className={`alert alert-${claimFeedback.type}`} role="status">
-            <AlertCircle size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: '0 0 0.5rem', color: 'inherit' }}>
-                {claimFeedback.message}
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-                {claimFeedback.needsAuth && (
-                  <Link
-                    to="/login"
-                    state={{
-                      from: '/donations',
-                      reason: 'Please log in to claim an available food donation.',
-                    }}
-                    className="btn btn-primary btn-sm"
-                  >
-                    Log In to Claim
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={resetToAvailable}
-                >
-                  Return to Available Listings
-                </button>
-              </div>
+        {isPendingOrganisation && (
+          <div className="alert alert-warning" role="status">
+            <ShieldAlert size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <div>
+              <strong>Account Pending Verification:</strong> Your organisation
+              registration is awaiting admin approval. You can browse available
+              listings, and claim/request actions will unlock once verified.
             </div>
           </div>
         )}
 
+        <div className="alert alert-warning" role="note">
+          <Info size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <strong>Food Safety Notice:</strong> AHARA coordinates free surplus
+            food logistics and does not automatically certify food safety.
+            Recipient organisations must inspect every delivery upon arrival.
+          </div>
+        </div>
+
         <div className="filters-bar">
           <div>
             <label className="form-label" htmlFor="find-search">
-              Search Food
+              Search Food or Area
             </label>
             <input
               id="find-search"
               type="search"
               className="form-input"
-              placeholder="e.g. Pulao, Bread"
+              placeholder="e.g. Biryani, Indiranagar"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
 
           <div>
             <label className="form-label" htmlFor="find-category">
-              Food Category
+              Category
             </label>
             <select
               id="find-category"
               className="form-select"
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="All">All Categories</option>
               <option value="Cooked Meal">Cooked Meal</option>
+              <option value="Fresh Produce">Fresh Produce</option>
+              <option value="Packaged Dry Food">Packaged Dry Food</option>
               <option value="Baked Goods">Baked Goods</option>
+              <option value="Dairy & Beverages">Dairy &amp; Beverages</option>
             </select>
           </div>
 
           <div>
-            <label className="form-label" htmlFor="find-location">
-              Location Area
+            <label className="form-label" htmlFor="find-dietary">
+              Dietary Type
             </label>
             <select
-              id="find-location"
+              id="find-dietary"
               className="form-select"
-              value={locationFilter}
-              onChange={(e) => setLocationFilter(e.target.value)}
+              value={dietaryFilter}
+              onChange={(e) => {
+                setDietaryFilter(e.target.value);
+                setPage(1);
+              }}
             >
-              <option value="All">All Areas</option>
-              <option value="Indiranagar">Indiranagar</option>
-              <option value="Jayanagar">Jayanagar</option>
-              <option value="Koramangala">Koramangala</option>
-              <option value="Malleswaram">Malleswaram</option>
+              <option value="All">All Types</option>
+              <option value="Vegetarian">Vegetarian</option>
+              <option value="Non-Vegetarian">Non-Vegetarian</option>
+              <option value="Vegan">Vegan</option>
             </select>
           </div>
 
           <div>
-            <label className="form-label" htmlFor="find-status">
-              Availability
-            </label>
-            <select
-              id="find-status"
-              className="form-select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+            <button
+              type="button"
+              className="btn btn-outline btn-full"
+              onClick={clearFilters}
             >
-              <option value="Available">Available</option>
-              <option value="All">All Statuses</option>
-              <option value="Already Claimed">Already Claimed</option>
-              <option value="Expired">Expired</option>
-            </select>
+              Reset Filters
+            </button>
           </div>
         </div>
 
-        {selectedItem && (
-          <div className="card" style={{ marginBottom: '1.5rem' }}>
-            <div className="donation-card-top">
-              <div>
-                <span className="section-tag">{selectedItem.category}</span>
-                <h3>{selectedItem.foodName}</h3>
-              </div>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => setSelectedId(null)}
-              >
-                Close Details
-              </button>
-            </div>
-            <p style={{ marginBottom: '0.5rem' }}>
-              <strong>Storage:</strong> {selectedItem.storage} •{' '}
-              <strong>Allergens:</strong> {selectedItem.allergens}
-            </p>
-            <p style={{ marginBottom: 0 }}>
-              <strong>Approximate Location:</strong>{' '}
-              {selectedItem.approximateLocation}
-            </p>
+        {loading && (
+          <div className="donate-card" role="status">
+            <p style={{ margin: 0 }}>Loading available donations...</p>
           </div>
         )}
 
-        {viewMode === 'normal' && filtered.length === 0 ? (
-          <div className="state-panel">
-            <h3>No Matching Donations Found</h3>
-            <p>Try clearing your filters or viewing all available listings.</p>
+        {!loading && error && (
+          <div className="alert alert-danger" role="alert">
+            <AlertCircle size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <div style={{ flex: 1 }}>
+              <p style={{ margin: '0 0 0.5rem' }}>{error}</p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={fetchDonations}
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!loading && !error && donations.length === 0 && (
+          <div className="empty-state">
+            <h3>No available donations match your filters</h3>
+            <p>
+              Check back shortly or clear your filters to see other active
+              listings.
+            </p>
             <button
               type="button"
-              className="btn btn-outline"
-              onClick={resetToAvailable}
+              className="btn btn-primary"
+              onClick={clearFilters}
             >
-              Show Available Listings
+              Show All Available
             </button>
           </div>
-        ) : (
-          <div className="donation-cards-grid">
-            {filtered.map((item) => {
-              const badgeClass =
-                item.status === 'Available'
-                  ? 'status-available'
-                  : item.status === 'Already Claimed'
-                    ? 'status-claimed'
-                    : 'status-expired';
+        )}
 
-              return (
-                <article key={item.id} className="donation-card">
+        {!loading && !error && donations.length > 0 && (
+          <>
+            <div className="donation-cards-grid">
+              {donations.map((item) => (
+                <article key={item._id} className="donation-card">
+                  {item.imageUrl && (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.foodName}
+                      style={{
+                        width: '100%',
+                        height: '160px',
+                        objectFit: 'cover',
+                        borderRadius: 'var(--radius-md)',
+                        marginBottom: '0.5rem',
+                      }}
+                    />
+                  )}
+
                   <div className="donation-card-top">
-                    <span className={`status-badge ${badgeClass}`}>
-                      {item.status === 'Available' ? (
-                        <CheckCircle2 size={14} />
-                      ) : (
-                        <Clock size={14} />
-                      )}
+                    <span className="status-badge status-available">
                       {item.status}
                     </span>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-                      {item.dietaryType}
-                    </span>
+                    <span className="status-badge status-available">FREE</span>
                   </div>
 
                   <h3>{item.foodName}</h3>
+                  {item.description && (
+                    <p style={{ fontSize: '0.9rem', margin: 0 }}>
+                      {item.description}
+                    </p>
+                  )}
 
-                  <ul className="donation-meta-list">
-                    <li>
-                      <Package size={16} />
+                  <div className="donation-meta-list">
+                    <div>
+                      <Package size={15} />
                       <span>
-                        {item.quantity} • {item.category}
+                        {item.quantity} ({item.portions} portions) •{' '}
+                        {item.dietaryType}
                       </span>
-                    </li>
-                    <li>
-                      <MapPin size={16} />
-                      <span>{item.approximateLocation}</span>
-                    </li>
-                    <li>
-                      <Clock size={16} />
-                      <span>Deadline: {item.pickupDeadline}</span>
-                    </li>
-                  </ul>
+                    </div>
+                    <div>
+                      <MapPin size={15} />
+                      <span>
+                        {item.areaName} (exact address shared on claim)
+                      </span>
+                    </div>
+                    <div>
+                      <Clock size={15} />
+                      <span>
+                        Collect before: {formatDateTime(item.pickupDeadline)}
+                      </span>
+                    </div>
+                  </div>
 
-                  <div style={{ display: 'flex', gap: '0.6rem' }}>
+                  <div className="donation-card-actions">
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setSelectedId(item.id)}
+                      className="btn btn-outline btn-sm"
+                      onClick={() =>
+                        setSelectedItem(
+                          selectedItem?._id === item._id ? null : item
+                        )
+                      }
                     >
-                      Details
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${
-                        item.status === 'Available' ? 'btn-primary' : 'btn-outline'
-                      }`}
-                      style={{ flex: 1 }}
-                      onClick={() => handleClaim(item)}
-                    >
-                      {item.status === 'Available' ? 'Claim Donation' : item.status}
+                      {selectedItem?._id === item._id
+                        ? 'Hide Details'
+                        : 'View Details'}
                     </button>
                   </div>
+
+                  {selectedItem?._id === item._id && (
+                    <div className="review-block" style={{ marginTop: '0.5rem' }}>
+                      <dl className="review-dl">
+                        <dt>Category</dt>
+                        <dd>{item.category}</dd>
+                        <dt>Prepared At</dt>
+                        <dd>{formatDateTime(item.preparedAt)}</dd>
+                        <dt>Storage &amp; Handling</dt>
+                        <dd>{item.storageNeeds}</dd>
+                        <dt>Allergens</dt>
+                        <dd>{(item.allergens || []).join(', ')}</dd>
+                        <dt>Pickup Window</dt>
+                        <dd>
+                          {formatDateTime(item.pickupStart)} →{' '}
+                          {formatDateTime(item.pickupDeadline)}
+                        </dd>
+                      </dl>
+                    </div>
+                  )}
                 </article>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+
+            {pagination.totalPages > 1 && (
+              <div
+                className="form-actions-row"
+                style={{ justifyContent: 'center', marginTop: '2rem' }}
+              >
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </button>
+                <span style={{ alignSelf: 'center', fontSize: '0.9rem' }}>
+                  Page {pagination.page} of {pagination.totalPages} (
+                  {pagination.total} listings)
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={page >= pagination.totalPages}
+                  onClick={() =>
+                    setPage((p) => Math.min(pagination.totalPages, p + 1))
+                  }
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </section>

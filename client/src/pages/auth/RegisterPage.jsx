@@ -48,7 +48,7 @@ function readPendingRedirect(locationState) {
 }
 
 function RegisterPage() {
-  const { registerPreview } = useAuth();
+  const { register } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const pending = readPendingRedirect(location.state);
@@ -58,7 +58,8 @@ function RegisterPage() {
   const [formData, setFormData] = useState(initialFormState);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
-  const [statusMessage, setStatusMessage] = useState('');
+  const [apiError, setApiError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -66,15 +67,15 @@ function RegisterPage() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
-    if (statusMessage) {
-      setStatusMessage('');
+    if (apiError) {
+      setApiError('');
     }
   };
 
   const handleRoleChange = (roleValue) => {
     setFormData((prev) => ({ ...prev, role: roleValue }));
     setErrors({});
-    setStatusMessage('');
+    setApiError('');
   };
 
   const validate = () => {
@@ -128,7 +129,7 @@ function RegisterPage() {
     return nextErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
@@ -136,27 +137,54 @@ function RegisterPage() {
       return;
     }
 
-    registerPreview({
-      email: formData.email.trim(),
-      fullName: formData.fullName.trim(),
-      role: formData.role,
-    });
+    setSubmitting(true);
+    setApiError('');
 
     try {
-      sessionStorage.removeItem(AUTH_REDIRECT_KEY);
-    } catch {
-      // Ignore storage errors
-    }
+      const data = await register({
+        name: formData.fullName.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        address: formData.address.trim(),
+        password: formData.password,
+        role: formData.role,
+        donorType: formData.donorType,
+        businessName: formData.businessName.trim(),
+        organisationName: formData.organisationName.trim(),
+        organisationType: formData.organisationType,
+        registrationNumber: formData.registrationNumber.trim(),
+        capacityPortions: formData.capacityPortions,
+        dietaryPreference: formData.dietaryPreference,
+        serviceArea: formData.serviceArea.trim(),
+        transportMode: formData.transportMode,
+      });
 
-    if (redirectTo) {
-      navigate(redirectTo, { replace: true });
-      return;
-    }
+      try {
+        sessionStorage.removeItem(AUTH_REDIRECT_KEY);
+      } catch {
+        // Ignore storage errors
+      }
 
-    // Phase 1/preview session only; user persistence & verification are added in Phase 2.
-    setStatusMessage(
-      'Preview account session active. Backend account creation will be connected in Phase 2.'
-    );
+      if (redirectTo) {
+        navigate(redirectTo, { replace: true });
+        return;
+      }
+
+      const defaultDest =
+        data.user?.role === 'donor'
+          ? '/donor/dashboard'
+          : data.user?.role === 'organisation'
+            ? '/donations'
+            : '/';
+      navigate(defaultDest, { replace: true });
+    } catch (err) {
+      setApiError(
+        err.response?.data?.message ||
+          'Registration failed. Please review your details and try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -179,10 +207,10 @@ function RegisterPage() {
               </div>
             )}
 
-            {statusMessage && (
-              <div className="alert alert-success" role="status">
+            {apiError && (
+              <div className="alert alert-danger" role="alert">
                 <Info size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>{statusMessage}</span>
+                <span>{apiError}</span>
               </div>
             )}
 
@@ -520,8 +548,12 @@ function RegisterPage() {
                 </div>
               </div>
 
-              <button type="submit" className="btn btn-primary btn-full">
-                Create AHARA Account
+              <button
+                type="submit"
+                className="btn btn-primary btn-full"
+                disabled={submitting}
+              >
+                {submitting ? 'Creating Account...' : 'Create AHARA Account'}
               </button>
             </form>
 
