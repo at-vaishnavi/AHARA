@@ -1,22 +1,35 @@
-# \# AHARA
+# AHARA
 
-# 
+**Every Meal Finds Its Way.**
 
-# \### Every Meal Finds Its Way.
+---
 
-# 
+### About
 
-# AHARA is a community-powered food donation and redistribution platform that connects food donors with organisations in need.
+AHARA is a community-powered food donation and redistribution platform designed to reduce food waste by connecting food donors with organisations that need food.
 
-# 
+### Goal
 
-# The platform aims to reduce food wastage by making surplus food available for free to verified recipient organisations.
+To make surplus food available to those in need through a simple, reliable and free donation process.
 
-# 
+### Key Features
 
-# \*\*Project Status:\*\* Under Development
+- Food donation and listing
+- Verified recipient organisations
+- Volunteer-based food collection
+- Donation tracking and notifications
+- Real-time communication
 
-# 
+### Technology Stack
 
-# \*\*Technology Stack:\*\* MongoDB, Express.js, React.js, Node.js (MERN)
+- **Frontend:** React.js
+- **Backend:** Node.js and Express.js
+- **Database:** MongoDB
 
+### Project Status
+
+Currently under development.
+
+---
+
+*Every meal deserves a purpose. Every donation makes a difference.*
