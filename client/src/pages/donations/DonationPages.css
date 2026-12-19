@@ -1,0 +1,256 @@
+/* Shared styles for Donor (/donate) and Recipient (/donations) journeys */
+
+.journey-page {
+  padding: 2.5rem 0 4rem;
+}
+
+.journey-header {
+  max-width: 720px;
+  margin-bottom: 2rem;
+}
+
+.journey-header h1 {
+  font-size: clamp(1.85rem, 3.6vw, 2.5rem);
+  margin-bottom: 0.5rem;
+}
+
+/* Stepper */
+.stepper-bar {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+  margin-bottom: 1.75rem;
+  max-width: 720px;
+}
+
+@media (min-width: 560px) {
+  .stepper-bar {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+}
+
+.stepper-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.stepper-item.is-active {
+  border-color: var(--color-forest);
+  background-color: var(--color-sage);
+  color: var(--color-forest);
+}
+
+.stepper-item.is-done {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.stepper-num {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-forest);
+  color: #ffffff;
+  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Form Card */
+.donate-card {
+  max-width: 720px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 1rem;
+}
+
+@media (min-width: 640px) {
+  .form-row-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.allergen-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.allergen-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-surface);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.allergen-chip.is-selected {
+  border-color: var(--color-forest);
+  background-color: var(--color-sage);
+  color: var(--color-forest);
+  font-weight: 600;
+}
+
+.form-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.85rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.review-block {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.15rem;
+  margin-bottom: 1rem;
+  background-color: var(--color-bg);
+}
+
+.review-block-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.review-dl {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.review-dl dt {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.review-dl dd {
+  margin: 0 0 0.35rem;
+  color: var(--color-text-secondary);
+}
+
+/* Find Food Filters & Cards */
+.filters-bar {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.15rem;
+  margin-bottom: 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .filters-bar {
+    grid-template-columns: 1.5fr 1fr 1fr 1fr;
+    align-items: end;
+  }
+}
+
+.donation-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+@media (min-width: 720px) {
+  .donation-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1040px) {
+  .donation-cards-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.donation-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.4rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.donation-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.donation-meta-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  flex: 1;
+}
+
+.donation-meta-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.donation-meta-list svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--color-forest);
+}
+
+.state-panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+}
+
+.skeleton-line {
+  height: 16px;
+  border-radius: 6px;
+  background-color: var(--color-surface-alt);
+  margin-bottom: 0.75rem;
+}

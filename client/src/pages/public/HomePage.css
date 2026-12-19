@@ -1,0 +1,665 @@
+/* AHARA — Scrolltide-Inspired Real Food & 2.5D Experience (Green & Beige Palette) */
+
+.eyebrow-tag {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin-bottom: 0.85rem;
+}
+
+.eyebrow-sage {
+  color: var(--color-sage);
+}
+
+.eyebrow-forest {
+  color: var(--color-primary);
+}
+
+.v-hero-secondary-headline {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+  font-weight: 500;
+  color: var(--color-sage);
+  margin-bottom: 0.9rem;
+}
+
+/* 1. Splash + Kernel-Panic Inspired Hero (#173F32) */
+.v-hero,
+.pinned-story-section,
+.v-section {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+
+.v-hero {
+  min-height: calc(100vh - 72px);
+  min-height: calc(100svh - 72px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  background: radial-gradient(
+      circle at 78% 30%,
+      rgba(76, 175, 80, 0.2) 0%,
+      rgba(23, 63, 50, 0) 52%
+    ),
+    var(--color-forest);
+  color: var(--color-warm-beige);
+  padding: clamp(2rem, 4.5vh, 3.5rem) 0 clamp(1.5rem, 3vh, 2.25rem);
+  overflow: hidden;
+}
+
+.v-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(1.75rem, 3vw, 2.75rem);
+  align-items: center;
+  margin: auto;
+  text-align: left;
+}
+
+.v-hero h1 {
+  font-size: clamp(2.15rem, 4.6vw, 4rem);
+  line-height: 1.04;
+  color: #ffffff;
+  margin-bottom: 0.85rem;
+  text-transform: uppercase;
+}
+
+.v-hero-lead {
+  font-size: 1.08rem;
+  color: rgba(255, 253, 245, 0.88);
+  max-width: 540px;
+  margin: 0 0 1.85rem;
+}
+
+.v-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.85rem;
+}
+
+/* 2.5D Real Food Hero Stage + Particle Layer */
+.hero-visual-25d {
+  position: relative;
+  padding-bottom: 2.25rem;
+  perspective: 1100px;
+}
+
+.hero-particle-layer {
+  position: absolute;
+  inset: -1.5rem;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hero-photo-frame {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  box-shadow: 0 28px 56px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(214, 235, 221, 0.22);
+  background-color: var(--color-leafy);
+}
+
+.hero-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-pack-inset {
+  position: relative;
+  z-index: 2;
+  margin-top: -3rem;
+  margin-left: auto;
+  width: min(260px, 78%);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 3px solid var(--color-forest);
+  background-color: var(--color-warm-beige);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.28);
+}
+
+.hero-pack-inset img {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+}
+
+.hero-pack-caption {
+  display: block;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-forest);
+  text-align: center;
+}
+
+.v-hero-footer-bar {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 0.5rem;
+}
+
+.v-scroll-cue-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.65rem 1.25rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid rgba(214, 235, 221, 0.45);
+  background-color: rgba(255, 253, 245, 0.08);
+  color: var(--color-sage);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition), transform var(--transition);
+}
+
+.v-scroll-cue-btn:hover {
+  background-color: rgba(214, 235, 221, 0.18);
+  border-color: var(--color-sage);
+  transform: translateY(-1px);
+}
+
+/* Section Alternation */
+.band-cream-beige {
+  background-color: var(--color-cream-beige);
+}
+
+.band-sage {
+  background-color: var(--color-sage);
+}
+
+.band-warm-beige {
+  background-color: var(--color-warm-beige);
+}
+
+.band-forest {
+  background-color: var(--color-forest);
+  color: var(--color-warm-beige);
+}
+
+.band-forest h2,
+.band-forest h3 {
+  color: #ffffff;
+}
+
+.band-forest p {
+  color: rgba(255, 253, 245, 0.86);
+}
+
+.band-pale-green {
+  background-color: var(--color-pale-green);
+}
+
+.band-light-beige {
+  background-color: var(--color-light-beige);
+}
+
+.v-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2.25rem;
+  align-items: center;
+}
+
+/* 3. Interactive Food Composition (Coldfront-inspired) */
+.composer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2.5rem;
+  align-items: center;
+}
+
+.composer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.25rem 0;
+}
+
+.composer-chip {
+  min-height: 40px;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-forest);
+  background-color: transparent;
+  color: var(--color-forest);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.composer-chip.is-active {
+  background-color: var(--color-forest);
+  color: #ffffff;
+}
+
+.composer-detail-note {
+  font-size: 0.92rem;
+  color: var(--color-forest);
+}
+
+.composer-photo-card {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--color-border);
+}
+
+.composer-photo-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.composer-photo-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(180deg, rgba(23, 63, 50, 0) 0%, rgba(23, 63, 50, 0.92) 100%);
+  color: #ffffff;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.composer-photo-overlay span {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.composer-photo-overlay small {
+  color: var(--color-sage);
+  font-size: 0.8rem;
+}
+
+/* 4. Pinned Six-Scene Story (Dark Cinematic Biryani Stage) */
+.pinned-story-section {
+  background-color: var(--color-forest);
+  color: var(--color-warm-beige);
+}
+
+.pinned-story-cinematic {
+  background: radial-gradient(
+      circle at 72% 48%,
+      rgba(200, 116, 66, 0.14) 0%,
+      rgba(14, 24, 20, 0) 55%
+    ),
+    #0e1814;
+}
+
+.pinned-desktop-track {
+  display: block;
+  position: relative;
+  height: 340vh;
+}
+
+.fullwidth-sticky-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  padding-top: 76px;
+  padding-bottom: 1rem;
+}
+
+.fullwidth-3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.fullwidth-overlay-container {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 clamp(1rem, 2.5vw, 2.5rem);
+}
+
+.fullwidth-overlay-col {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: auto;
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  background: rgba(14, 24, 20, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(214, 235, 221, 0.16);
+  pointer-events: auto;
+}
+
+.pinned-text-stack {
+  position: relative;
+  min-height: 145px;
+}
+
+.pinned-scene-copy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.pinned-scene-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-sage);
+  margin-bottom: 0.45rem;
+}
+
+.pinned-scene-copy h2,
+.pinned-scene-copy h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 3vw, 2.5rem);
+  color: #ffffff;
+  line-height: 1.15;
+  margin-bottom: 0.45rem;
+}
+
+.pinned-scene-caption {
+  color: rgba(255, 253, 245, 0.85);
+  font-size: clamp(0.88rem, 1.5vw, 1rem);
+  margin-bottom: 0;
+}
+
+.pinned-progress-meta {
+  margin-top: 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--color-sage);
+}
+
+.pinned-progress-bar {
+  height: 4px;
+  width: 100%;
+  max-width: 320px;
+  background-color: rgba(255, 253, 245, 0.18);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  margin-top: 0.75rem;
+}
+
+.pinned-progress-fill {
+  height: 100%;
+  width: 100%;
+  background-color: var(--color-sage);
+  transform-origin: left center;
+}
+
+.pinned-mobile-list {
+  padding: 4rem 0;
+}
+
+.pinned-mobile-list h2 {
+  color: #ffffff;
+}
+
+@media (min-width: 960px) {
+  .pinned-desktop-track {
+    height: 440vh;
+  }
+
+  .fullwidth-sticky-stage {
+    align-items: center;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .fullwidth-overlay-col {
+    max-width: 355px;
+    padding: 1.5rem 1.65rem;
+  }
+
+  .pinned-text-stack {
+    min-height: 270px;
+  }
+
+  .pinned-scene-copy h2,
+  .pinned-scene-copy h3 {
+    font-size: clamp(1.45rem, 2.2vw, 2rem);
+  }
+
+  .pinned-scene-label {
+    font-size: 0.78rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .pinned-progress-meta {
+    margin-top: 1.5rem;
+    font-size: 0.78rem;
+  }
+
+  .pinned-progress-bar {
+    margin-top: 1.25rem;
+  }
+
+  .pinned-stage-visual {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: radial-gradient(
+      circle at 50% 45%,
+      rgba(76, 175, 80, 0.16) 0%,
+      rgba(23, 63, 50, 0.9) 70%
+    );
+    border: 1px solid rgba(214, 235, 221, 0.22);
+  }
+
+  .pinned-3d-canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  .pinned-webgl-fallback {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    text-align: center;
+    color: var(--color-sage);
+  }
+}
+
+/* 5. Interactive How It Works */
+.interactive-how-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.75rem;
+}
+
+.how-tab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.how-tab-btn {
+  text-align: left;
+  padding: 1.15rem 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.how-tab-btn.is-selected {
+  border-color: var(--color-forest);
+  background-color: var(--color-sage);
+}
+
+.how-tab-btn strong {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--color-forest);
+  margin-bottom: 0.2rem;
+}
+
+.how-tab-btn span {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.how-preview-panel {
+  background-color: var(--color-forest);
+  color: var(--color-warm-beige);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 240px;
+}
+
+.how-preview-panel h3 {
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  margin-bottom: 0.65rem;
+}
+
+.how-preview-panel p {
+  color: rgba(255, 253, 245, 0.88);
+  margin-bottom: 1.25rem;
+}
+
+.how-preview-meta {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-full);
+  background-color: rgba(214, 235, 221, 0.18);
+  color: var(--color-sage);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* 8. Volunteer Tabs */
+.volunteer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.volunteer-tab {
+  min-height: 40px;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-forest);
+  background-color: transparent;
+  color: var(--color-forest);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.volunteer-tab.is-active {
+  background-color: var(--color-forest);
+  color: #ffffff;
+}
+
+.volunteer-preview-box {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.65rem;
+  min-height: 160px;
+}
+
+.auto-scroll-pill {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(214, 235, 221, 0.35);
+  background-color: rgba(23, 63, 50, 0.92);
+  color: var(--color-warm-beige);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background-color var(--transition), transform var(--transition);
+}
+
+.auto-scroll-pill:hover {
+  background-color: var(--color-forest);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 480px) {
+  .v-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .v-hero-actions .btn,
+  .v-scroll-cue-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 820px) {
+  .v-hero-grid {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+    gap: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .v-split,
+  .composer-grid,
+  .interactive-how-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+  }
+
+  .hero-pack-inset {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    margin-top: 0;
+  }
+}
