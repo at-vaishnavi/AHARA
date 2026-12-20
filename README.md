@@ -160,9 +160,14 @@ Exact pickup addresses are protected and shared only with authorised participant
 
 ## Testing
 
-The project includes backend integration tests covering authentication, donations, organisation workflows and volunteer workflows.
+The backend includes integration tests covering authentication, food donations, recipient organisation workflows and volunteer delivery workflows.
 
-Final test results and application screenshots will be added after the final verification.
+**Latest verification results:**
+- Backend tests: 61/61 passed.
+- Frontend ESLint: Passed with 0 errors and 0 warnings.
+- Frontend production build: Passed.
+
+The tests cover authentication, donation management, organisation workflows, volunteer assignments, delivery status updates and delivery proof uploads.
 
 ## AI-Assisted Development
 
