@@ -254,3 +254,210 @@
   background-color: var(--color-surface-alt);
   margin-bottom: 0.75rem;
 }
+
+/* Food Photo Upload & Preview */
+.photo-upload-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.photo-upload-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 1.35rem 1rem;
+  border: 1.5px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.photo-upload-dropzone:hover,
+.photo-upload-dropzone:focus-within {
+  border-color: var(--color-forest);
+  background-color: #f2f9f3;
+}
+
+.photo-upload-dropzone.has-error {
+  border-color: #b91c1c;
+  background-color: #fef2f2;
+}
+
+.photo-upload-icon {
+  color: #2e7d32;
+}
+
+.photo-upload-title {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.photo-upload-sub {
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.photo-file-input-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.photo-preview-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  overflow: hidden;
+}
+
+.photo-preview-img {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+  background-color: #e8f5e9;
+}
+
+.photo-preview-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.95rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.photo-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.photo-preview-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 280px;
+}
+
+.photo-preview-size {
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.photo-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.review-photo-thumb {
+  margin-top: 0.35rem;
+  width: 100%;
+  max-width: 220px;
+  height: 130px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}
+
+.photo-upload-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.photo-count-badge {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #2e7d32;
+  background-color: #e8f5e9;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+}
+
+.photo-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 0.75rem;
+}
+
+.photo-preview-tile {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.photo-preview-tile-img {
+  display: block;
+  width: 100%;
+  height: 108px;
+  object-fit: cover;
+  background-color: #e8f5e9;
+}
+
+.photo-preview-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 23, 42, 0.78);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.photo-preview-remove:hover {
+  background: #b91c1c;
+}
+
+.photo-preview-tile-caption {
+  padding: 0.4rem 0.55rem;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-photo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+
+.review-photo-strip .review-photo-thumb {
+  margin-top: 0;
+  width: 112px;
+  height: 84px;
+}

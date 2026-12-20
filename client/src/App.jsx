@@ -17,6 +17,7 @@ import DonateFoodPage from './pages/donations/DonateFoodPage';
 import FindFoodPage from './pages/donations/FindFoodPage';
 import DonorDashboardPage from './pages/donations/DonorDashboardPage';
 import OrganisationDashboardPage from './pages/organisations/OrganisationDashboardPage';
+import VolunteerDashboardPage from './pages/volunteers/VolunteerDashboardPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -68,6 +69,17 @@ function App() {
                     reason="Please log in as a recipient organisation to view your dashboard."
                   >
                     <OrganisationDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/volunteer/dashboard"
+                element={
+                  <ProtectedRoute
+                    allowedRoles={['volunteer']}
+                    reason="Please log in as an active volunteer to view delivery tasks."
+                  >
+                    <VolunteerDashboardPage />
                   </ProtectedRoute>
                 }
               />

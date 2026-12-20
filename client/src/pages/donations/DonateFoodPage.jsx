@@ -1,9 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Info } from 'lucide-react';
-import api from '../../services/api';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ImagePlus,
+  Info,
+  X,
+} from 'lucide-react';
+import api, { resolveMediaUrl } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import LocationPickerMap from '../../components/common/LocationPickerMap';
 import './DonationPages.css';
+
+const MAX_PHOTO_COUNT = 5;
+const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_PHOTO_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+const ALLOWED_PHOTO_EXT = /\.(jpe?g|png|webp)$/i;
 
 const ALLERGEN_OPTIONS = [
   'Dairy',
@@ -50,11 +69,22 @@ function DonateFoodPage() {
 
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState(INITIAL_FORM);
+  const [photoItems, setPhotoItems] = useState([]);
+  const fileInputRef = useRef(null);
+  const blobUrlsRef = useRef(new Set());
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState('');
   const [loadingEdit, setLoadingEdit] = useState(Boolean(editId));
   const [submitting, setSubmitting] = useState(false);
   const [savedDonation, setSavedDonation] = useState(null);
+
+  useEffect(() => {
+    const tracked = blobUrlsRef.current;
+    return () => {
+      tracked.forEach((url) => URL.revokeObjectURL(url));
+      tracked.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (!editId) return undefined;
@@ -79,11 +109,28 @@ function DonateFoodPage() {
             allergens: Array.isArray(d.allergens) ? d.allergens : [],
             imageUrl: d.imageUrl || '',
             areaName: d.areaName || '',
+            lat: d.location?.lat != null ? String(d.location.lat) : '',
+            lng: d.location?.lng != null ? String(d.location.lng) : '',
             fullAddress: d.fullAddress || '',
             pickupStart: toDateTimeLocal(d.pickupStart),
             pickupDeadline: toDateTimeLocal(d.pickupDeadline),
             isUntouchedConfirmed: Boolean(d.isUntouchedConfirmed),
           });
+          const existingUrls =
+            Array.isArray(d.imageUrls) && d.imageUrls.length > 0
+              ? d.imageUrls
+              : d.imageUrl
+                ? [d.imageUrl]
+                : [];
+          setPhotoItems(
+            existingUrls.slice(0, MAX_PHOTO_COUNT).map((url, idx) => ({
+              id: `existing-${idx}-${url}`,
+              kind: 'existing',
+              url,
+              previewUrl: resolveMediaUrl(url),
+              name: `Uploaded photo ${idx + 1}`,
+            }))
+          );
         }
       } catch (err) {
         if (active) {
@@ -133,18 +180,99 @@ function DonateFoodPage() {
     if (!formData.portions || Number(formData.portions) < 1) {
       next.portions = 'Enter estimated portions (minimum 1).';
     }
-    if (!formData.preparedAt) next.preparedAt = 'Select preparation date and time.';
+    if (!formData.preparedAt) {
+      next.preparedAt = 'Select preparation date and time.';
+    } else if (new Date(formData.preparedAt) > new Date()) {
+      next.preparedAt = 'Preparation date and time cannot be in the future.';
+    }
     if (formData.allergens.length === 0) {
       next.allergens = 'Select known allergens or choose "Not sure / May contain traces".';
-    }
-    if (formData.imageUrl.trim() && !/^https?:\/\/.+/i.test(formData.imageUrl.trim())) {
-      next.imageUrl = 'Image URL must start with http:// or https://.';
     }
     if (!formData.isUntouchedConfirmed) {
       next.isUntouchedConfirmed =
         'Confirm that this food is untouched, unserved, and safely stored.';
     }
     return next;
+  };
+
+  const handlePhotoChange = (e) => {
+    const incomingFiles = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (incomingFiles.length === 0) return;
+
+    const remainingSlots = MAX_PHOTO_COUNT - photoItems.length;
+    if (remainingSlots <= 0 || incomingFiles.length > remainingSlots) {
+      const msg = `You can upload up to ${MAX_PHOTO_COUNT} images per donation (${photoItems.length} of ${MAX_PHOTO_COUNT} selected).`;
+      setErrors((prev) => ({ ...prev, foodPhoto: msg }));
+      toast.error(msg);
+      return;
+    }
+
+    const validItems = [];
+    let firstError = '';
+
+    for (const file of incomingFiles) {
+      const hasValidMime = ALLOWED_PHOTO_TYPES.has(String(file.type || '').toLowerCase());
+      const hasValidExt = ALLOWED_PHOTO_EXT.test(file.name || '');
+
+      if (!hasValidMime && !hasValidExt) {
+        if (!firstError) {
+          firstError = `Unsupported file "${file.name}". Please select JPG, JPEG, PNG, or WEBP images.`;
+        }
+        continue;
+      }
+
+      if (file.size > MAX_PHOTO_SIZE_BYTES) {
+        if (!firstError) {
+          firstError = `"${file.name}" exceeds the 5 MB limit.`;
+        }
+        continue;
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      blobUrlsRef.current.add(objectUrl);
+      validItems.push({
+        id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        kind: 'new',
+        file,
+        previewUrl: objectUrl,
+        name: file.name,
+        size: file.size,
+      });
+    }
+
+    if (validItems.length > 0) {
+      setPhotoItems((prev) => [...prev, ...validItems].slice(0, MAX_PHOTO_COUNT));
+    }
+
+    if (firstError) {
+      setErrors((prev) => ({ ...prev, foodPhoto: firstError }));
+      toast.error(firstError);
+    } else {
+      setErrors((prev) => {
+        if (!prev.foodPhoto) return prev;
+        const copy = { ...prev };
+        delete copy.foodPhoto;
+        return copy;
+      });
+    }
+  };
+
+  const handleRemovePhoto = (idToRemove) => {
+    setPhotoItems((prev) => {
+      const target = prev.find((item) => item.id === idToRemove);
+      if (target?.previewUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(target.previewUrl);
+        blobUrlsRef.current.delete(target.previewUrl);
+      }
+      return prev.filter((item) => item.id !== idToRemove);
+    });
+    setErrors((prev) => {
+      if (!prev.foodPhoto) return prev;
+      const copy = { ...prev };
+      delete copy.foodPhoto;
+      return copy;
+    });
   };
 
   const validateStep2 = () => {
@@ -161,13 +289,45 @@ function DonateFoodPage() {
     } else if (formData.pickupStart && formData.pickupDeadline <= formData.pickupStart) {
       next.pickupDeadline = 'Collection deadline must be after pickup start time.';
     }
+
+    const hasLat = String(formData.lat).trim() !== '';
+    const hasLng = String(formData.lng).trim() !== '';
+    if (hasLat !== hasLng) {
+      next.location = 'Provide both latitude and longitude, or clear both.';
+    } else if (hasLat && hasLng) {
+      const latNum = Number(formData.lat);
+      const lngNum = Number(formData.lng);
+      if (
+        !Number.isFinite(latNum) ||
+        !Number.isFinite(lngNum) ||
+        latNum < -90 ||
+        latNum > 90 ||
+        lngNum < -180 ||
+        lngNum > 180
+      ) {
+        next.location = 'Coordinates must be valid latitude (-90 to 90) and longitude (-180 to 180).';
+      }
+    }
     return next;
   };
 
   const handleNext = () => {
     const stepErrors = step === 1 ? validateStep1() : validateStep2();
-    if (Object.keys(stepErrors).length > 0) {
+    const errorMessages = Object.values(stepErrors);
+    if (errorMessages.length > 0) {
       setErrors(stepErrors);
+      toast.error(errorMessages[0]);
+      requestAnimationFrame(() => {
+        const firstInvalid = document.querySelector(
+          '.donate-card .form-input-error, .donate-card .form-error'
+        );
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (typeof firstInvalid.focus === 'function' && firstInvalid.matches('input, select, textarea')) {
+            firstInvalid.focus({ preventScroll: true });
+          }
+        }
+      });
       return;
     }
     setErrors({});
@@ -176,38 +336,52 @@ function DonateFoodPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setApiError('');
 
-    const payload = {
-      foodName: formData.foodName.trim(),
-      description: formData.description.trim(),
-      category: formData.category,
-      dietaryType: formData.dietaryType,
-      quantity: formData.quantity.trim(),
-      portions: Number(formData.portions),
-      preparedAt: new Date(formData.preparedAt).toISOString(),
-      storageNeeds: formData.storageNeeds,
-      allergens: formData.allergens,
-      imageUrl: formData.imageUrl.trim(),
-      areaName: formData.areaName.trim(),
-      fullAddress: formData.fullAddress.trim(),
-      pickupStart: new Date(formData.pickupStart).toISOString(),
-      pickupDeadline: new Date(formData.pickupDeadline).toISOString(),
-      isUntouchedConfirmed: formData.isUntouchedConfirmed,
-    };
+    const payload = new FormData();
+    payload.append('foodName', formData.foodName.trim());
+    payload.append('description', formData.description.trim());
+    payload.append('category', formData.category);
+    payload.append('dietaryType', formData.dietaryType);
+    payload.append('quantity', formData.quantity.trim());
+    payload.append('portions', String(Number(formData.portions)));
+    payload.append('preparedAt', new Date(formData.preparedAt).toISOString());
+    payload.append('storageNeeds', formData.storageNeeds);
+    payload.append('allergens', JSON.stringify(formData.allergens));
+    payload.append('areaName', formData.areaName.trim());
+    payload.append('fullAddress', formData.fullAddress.trim());
+    payload.append('pickupStart', new Date(formData.pickupStart).toISOString());
+    payload.append('pickupDeadline', new Date(formData.pickupDeadline).toISOString());
+    payload.append('isUntouchedConfirmed', String(formData.isUntouchedConfirmed));
 
     if (formData.lat !== '' && formData.lng !== '') {
-      payload.location = {
-        lat: Number(formData.lat),
-        lng: Number(formData.lng),
-      };
+      payload.append(
+        'location',
+        JSON.stringify({
+          lat: Number(formData.lat),
+          lng: Number(formData.lng),
+        })
+      );
     }
 
+    const keptImageUrls = photoItems
+      .filter((item) => item.kind === 'existing')
+      .map((item) => item.url);
+    payload.append('keptImageUrls', JSON.stringify(keptImageUrls));
+
+    photoItems
+      .filter((item) => item.kind === 'new')
+      .forEach((item) => {
+        payload.append('foodPhotos', item.file);
+      });
+
     try {
+      const requestConfig = { timeout: 60000 };
       const { data } = editId
-        ? await api.patch(`/donations/${editId}`, payload)
-        : await api.post('/donations', payload);
+        ? await api.patch(`/donations/${editId}`, payload, requestConfig)
+        : await api.post('/donations', payload, requestConfig);
       toast.success(
         data.message ||
           (editId
@@ -365,23 +539,71 @@ function DonateFoodPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="imageUrl">
-                  Food Photograph URL (Optional)
-                </label>
-                <input
-                  id="imageUrl"
-                  name="imageUrl"
-                  type="url"
-                  className={`form-input ${errors.imageUrl ? 'form-input-error' : ''}`}
-                  placeholder="https://example.com/food-photo.jpg"
-                  value={formData.imageUrl}
-                  onChange={handleChange}
-                />
-                <span className="form-hint">
-                  Paste an HTTPS image link (direct Cloudinary file upload is not
-                  configured in this environment).
-                </span>
-                {errors.imageUrl && <span className="form-error">{errors.imageUrl}</span>}
+                <div className="photo-upload-header">
+                  <label className="form-label" htmlFor="foodPhotos" style={{ marginBottom: 0 }}>
+                    Food Photos (Optional, up to {MAX_PHOTO_COUNT})
+                  </label>
+                  <span className="photo-count-badge">
+                    {photoItems.length} of {MAX_PHOTO_COUNT} images selected
+                  </span>
+                </div>
+                <div className="photo-upload-box" style={{ marginTop: '0.45rem' }}>
+                  <input
+                    ref={fileInputRef}
+                    id="foodPhotos"
+                    name="foodPhotos"
+                    type="file"
+                    multiple
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    className="photo-file-input-sr"
+                    onChange={handlePhotoChange}
+                  />
+
+                  {photoItems.length > 0 && (
+                    <div className="photo-preview-grid">
+                      {photoItems.map((item, idx) => (
+                        <div key={item.id} className="photo-preview-tile">
+                          <img
+                            src={item.previewUrl}
+                            alt={`Food preview ${idx + 1}`}
+                            className="photo-preview-tile-img"
+                          />
+                          <button
+                            type="button"
+                            className="photo-preview-remove"
+                            aria-label={`Remove image ${idx + 1}`}
+                            onClick={() => handleRemovePhoto(item.id)}
+                          >
+                            <X size={14} />
+                          </button>
+                          <span className="photo-preview-tile-caption" title={item.name}>
+                            {item.kind === 'new'
+                              ? `${item.name} (${(item.size / (1024 * 1024)).toFixed(1)} MB)`
+                              : item.name}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {photoItems.length < MAX_PHOTO_COUNT && (
+                    <label
+                      htmlFor="foodPhotos"
+                      className={`photo-upload-dropzone ${errors.foodPhoto ? 'has-error' : ''}`}
+                    >
+                      <ImagePlus size={24} className="photo-upload-icon" aria-hidden="true" />
+                      <span className="photo-upload-title">
+                        {photoItems.length === 0
+                          ? 'Choose up to 5 photos from your device'
+                          : `Add more photos (${MAX_PHOTO_COUNT - photoItems.length} remaining)`}
+                      </span>
+                      <span className="photo-upload-sub">
+                        JPG, JPEG, PNG, or WEBP • max 5 MB per image
+                      </span>
+                    </label>
+                  )}
+                </div>
+                {errors.foodPhoto && <span className="form-error">{errors.foodPhoto}</span>}
               </div>
 
               <div className="form-row-2">
@@ -621,6 +843,21 @@ function DonateFoodPage() {
                 </div>
               </div>
 
+              <LocationPickerMap
+                lat={formData.lat}
+                lng={formData.lng}
+                title="Pickup Pin on Map (Optional)"
+                hint="Use your current GPS location or click/drag the marker on the map to adjust pickup coordinates."
+                onChangeCoords={({ lat, lng }) =>
+                  setFormData((prev) => ({ ...prev, lat, lng }))
+                }
+              />
+              {errors.location && (
+                <span className="form-error" style={{ display: 'block', marginBottom: '0.85rem' }}>
+                  {errors.location}
+                </span>
+              )}
+
               <div className="form-row-2">
                 <div className="form-group">
                   <label className="form-label" htmlFor="pickupStart">
@@ -707,6 +944,23 @@ function DonateFoodPage() {
                   <dd>{formData.storageNeeds}</dd>
                   <dt>Allergens</dt>
                   <dd>{formData.allergens.join(', ')}</dd>
+                  {photoItems.length > 0 && (
+                    <>
+                      <dt>Food Photos ({photoItems.length})</dt>
+                      <dd>
+                        <div className="review-photo-strip">
+                          {photoItems.map((item, idx) => (
+                            <img
+                              key={item.id}
+                              src={item.previewUrl}
+                              alt={`Food listing preview ${idx + 1}`}
+                              className="review-photo-thumb"
+                            />
+                          ))}
+                        </div>
+                      </dd>
+                    </>
+                  )}
                 </dl>
               </div>
 

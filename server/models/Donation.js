@@ -14,9 +14,21 @@ const DONATION_STATUSES = [
   'Available',
   'Requested',
   'Accepted',
+  'Collected',
+  'Distributed',
+  'Reviewed',
   'Completed',
   'Cancelled',
   'Expired',
+];
+
+const DELIVERY_STATUSES = [
+  'Unassigned',
+  'Assigned',
+  'PickedUp',
+  'Delivered',
+  'Cancelled',
+  'SelfDelivery',
 ];
 
 const donationSchema = new mongoose.Schema(
@@ -77,6 +89,14 @@ const donationSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    imageUrls: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (arr) => !arr || arr.length <= 5,
+        message: 'A donation can have at most 5 food photos.',
+      },
+    },
     areaName: {
       type: String,
       required: [true, 'Approximate pickup area is required.'],
@@ -134,6 +154,52 @@ const donationSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    collectedAt: {
+      type: Date,
+      default: null,
+    },
+    distributedAt: {
+      type: Date,
+      default: null,
+    },
+    reviewedAt: {
+      type: Date,
+      default: null,
+    },
+    review: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Review',
+      default: null,
+    },
+    delivery: {
+      volunteer: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null,
+      },
+      status: {
+        type: String,
+        enum: DELIVERY_STATUSES,
+        default: 'Unassigned',
+      },
+      assignedAt: { type: Date, default: null },
+      pickedUpAt: { type: Date, default: null },
+      deliveredAt: { type: Date, default: null },
+      cancelledAt: { type: Date, default: null },
+      cancellationNote: { type: String, trim: true, default: '' },
+      reopenBlockedReason: { type: String, trim: true, default: '' },
+      windowExpiresAt: { type: Date, default: null },
+      selfDeliveryAt: { type: Date, default: null },
+      proofImages: {
+        type: [String],
+        default: [],
+        validate: {
+          validator: (arr) => !arr || arr.length <= 5,
+          message: 'A maximum of 5 delivery proof photos can be uploaded.',
+        },
+      },
+      proofUploadedAt: { type: Date, default: null },
+    },
     status: {
       type: String,
       enum: DONATION_STATUSES,
@@ -153,4 +219,6 @@ const Donation = mongoose.model('Donation', donationSchema);
 module.exports = Donation;
 module.exports.FOOD_CATEGORIES = FOOD_CATEGORIES;
 module.exports.DIETARY_TYPES = DIETARY_TYPES;
+module.exports.DONATION_STATUSES = DONATION_STATUSES;
+module.exports.DELIVERY_STATUSES = DELIVERY_STATUSES;
 module.exports.DONATION_STATUSES = DONATION_STATUSES;

@@ -13,6 +13,9 @@ server/.env
 client/dist/
 dist/
 
+# Uploaded media
+server/uploads/
+
 # Logs & OS files
 *.log
 .DS_Store

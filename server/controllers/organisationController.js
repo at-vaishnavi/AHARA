@@ -159,15 +159,30 @@ async function getOrganisationDonations(req, res, next) {
   try {
     const docs = await Donation.find({
       claimedBy: req.user._id,
-      status: { $in: ['Requested', 'Accepted', 'Completed'] },
+      status: {
+        $in: [
+          'Requested',
+          'Accepted',
+          'Collected',
+          'Distributed',
+          'Reviewed',
+          'Completed',
+        ],
+      },
     })
       .populate('donor', 'name phone donorDetails')
+      .populate('delivery.volunteer', 'name phone volunteerDetails.serviceArea volunteerDetails.transportMode')
+      .populate('review', 'rating feedback createdAt')
       .sort({ updatedAt: -1 });
 
     const donations = docs.map((doc) => {
       const obj = doc.toObject();
       delete obj.__v;
-      if (!['Accepted', 'Completed'].includes(obj.status)) {
+      if (
+        !['Accepted', 'Collected', 'Distributed', 'Reviewed', 'Completed'].includes(
+          obj.status
+        )
+      ) {
         delete obj.fullAddress;
       }
       return obj;

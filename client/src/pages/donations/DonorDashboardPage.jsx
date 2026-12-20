@@ -2,22 +2,38 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  Building2,
   CalendarClock,
+  CheckCircle2,
   Edit3,
+  HeartHandshake,
   MapPin,
   Package,
   Plus,
+  Sparkles,
+  Star,
+  Truck,
   XCircle,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import {
+  DashboardEmptyState,
+  DashboardSummaryGrid,
+  DeliveryProgressTracker,
+  DeliveryProofGallery,
+  DonationMediaHeader,
+} from '../../components/dashboard/DashboardWidgets';
 import './DonationPages.css';
 
 const FILTER_TABS = [
   { id: 'all', label: 'All Donations' },
-  { id: 'active', label: 'Active' },
-  { id: 'completed', label: 'Completed' },
+  { id: 'available', label: 'Available' },
+  { id: 'accepted', label: 'Accepted' },
+  { id: 'collected', label: 'Collected' },
+  { id: 'distributed', label: 'Distributed' },
+  { id: 'reviewed', label: 'Review Submitted' },
   { id: 'closed', label: 'Cancelled / Expired' },
 ];
 
@@ -25,13 +41,6 @@ function formatDateTime(val) {
   if (!val) return '—';
   const d = new Date(val);
   return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleString();
-}
-
-function getStatusClass(status) {
-  if (status === 'Available') return 'status-available';
-  if (status === 'Completed' || status === 'Accepted') return 'status-available';
-  if (status === 'Expired' || status === 'Cancelled') return 'status-expired';
-  return 'status-claimed';
 }
 
 function DonorDashboardPage() {
@@ -96,12 +105,54 @@ function DonorDashboardPage() {
     }
   };
 
-  const filtered = donations.filter((item) => {
-    if (activeTab === 'active') {
-      return ['Available', 'Requested', 'Accepted'].includes(item.status);
+  const handleSelfDelivery = async (id, foodName) => {
+    setCancellingId(id);
+    try {
+      const { data } = await api.post(`/donations/${id}/self-delivery`);
+      if (data.donation) {
+        setDonations((prev) =>
+          prev.map((d) => (d._id === id ? data.donation : d))
+        );
+      }
+      toast.success(
+        data.message || `Self-delivery selected for "${foodName}".`
+      );
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || 'Unable to switch to self-delivery.'
+      );
+    } finally {
+      setCancellingId('');
     }
-    if (activeTab === 'completed') {
-      return item.status === 'Completed';
+  };
+
+  const counts = {
+    total: donations.length,
+    available: donations.filter((d) => d.status === 'Available').length,
+    accepted: donations.filter((d) =>
+      ['Requested', 'Accepted', 'Collected'].includes(d.status)
+    ).length,
+    distributed: donations.filter((d) =>
+      ['Distributed', 'Reviewed', 'Completed'].includes(d.status)
+    ).length,
+  };
+
+  const summaryItems = [
+    { label: 'Total Donations', value: counts.total, icon: Package },
+    { label: 'Available', value: counts.available, icon: Sparkles },
+    { label: 'Accepted', value: counts.accepted, icon: HeartHandshake },
+    { label: 'Distributed', value: counts.distributed, icon: CheckCircle2 },
+  ];
+
+  const filtered = donations.filter((item) => {
+    if (activeTab === 'available') return item.status === 'Available';
+    if (activeTab === 'accepted') {
+      return ['Requested', 'Accepted'].includes(item.status);
+    }
+    if (activeTab === 'collected') return item.status === 'Collected';
+    if (activeTab === 'distributed') return item.status === 'Distributed';
+    if (activeTab === 'reviewed') {
+      return ['Reviewed', 'Completed'].includes(item.status);
     }
     if (activeTab === 'closed') {
       return ['Cancelled', 'Expired'].includes(item.status);
@@ -110,31 +161,23 @@ function DonorDashboardPage() {
   });
 
   return (
-    <section className="journey-page">
+    <section className="dash-page">
       <div className="container">
-        <div
-          className="journey-header"
-          style={{
-            maxWidth: '100%',
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            gap: '1rem',
-          }}
-        >
+        <div className="dash-hero-bar">
           <div>
             <span className="section-tag">Donor Dashboard</span>
             <h1>Welcome, {user?.name || 'Donor'}</h1>
-            <p style={{ marginBottom: 0 }}>
-              Manage your active, completed, and cancelled surplus food
-              donations. Every listing on AHARA is 100% free.
+            <p>
+              Track your surplus food donations from listing through volunteer
+              delivery, organisation distribution, and community feedback.
             </p>
           </div>
           <Link to="/donate" className="btn btn-primary">
             <Plus size={17} /> Donate Surplus Food
           </Link>
         </div>
+
+        <DashboardSummaryGrid items={summaryItems} />
 
         <div className="alert alert-warning" role="note">
           <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
@@ -187,18 +230,24 @@ function DonorDashboardPage() {
         )}
 
         {!loading && !error && filtered.length === 0 && (
-          <div className="empty-state">
-            <Package size={32} color="#173F32" style={{ marginBottom: '0.5rem' }} />
-            <h3>No donations in this view</h3>
-            <p>
-              {donations.length === 0
-                ? 'You have not created any surplus food donations yet.'
-                : 'Try switching tabs above to view other donations.'}
-            </p>
-            <Link to="/donate" className="btn btn-primary">
-              Create Your First Donation
-            </Link>
-          </div>
+          <DashboardEmptyState
+            icon={Package}
+            title={
+              donations.length === 0
+                ? 'No surplus donations yet'
+                : 'No donations in this filter'
+            }
+            description={
+              donations.length === 0
+                ? 'Share untouched extra meals with verified organisations in your community.'
+                : 'Switch filter tabs above or create a new free surplus food listing.'
+            }
+            actionLabel={
+              donations.length === 0 ? 'Create Your First Donation' : 'Show All Donations'
+            }
+            actionTo={donations.length === 0 ? '/donate' : undefined}
+            onAction={donations.length === 0 ? undefined : () => setActiveTab('all')}
+          />
         )}
 
         {!loading && !error && filtered.length > 0 && (
@@ -206,73 +255,152 @@ function DonorDashboardPage() {
             {filtered.map((item) => {
               const canEdit = item.status === 'Available';
               const canCancel = ['Available', 'Requested'].includes(item.status);
+              const orgName =
+                item.claimedBy?.organisationDetails?.organisationName ||
+                item.claimedBy?.name;
 
               return (
-                <article key={item._id} className="donation-card">
-                  {item.imageUrl && (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.foodName}
-                      style={{
-                        width: '100%',
-                        height: '160px',
-                        objectFit: 'cover',
-                        borderRadius: 'var(--radius-md)',
-                        marginBottom: '0.5rem',
-                      }}
-                    />
-                  )}
+                <article key={item._id} className="dash-card">
+                  <DonationMediaHeader item={item} />
 
-                  <div className="donation-card-top">
-                    <span className={`status-badge ${getStatusClass(item.status)}`}>
-                      {item.status}
-                    </span>
-                    <span className="status-badge status-available">FREE</span>
-                  </div>
-
-                  <h3>{item.foodName}</h3>
-                  {item.description && (
-                    <p style={{ fontSize: '0.9rem', margin: 0 }}>{item.description}</p>
-                  )}
-
-                  <div className="donation-meta-list">
-                    <div>
-                      <Package size={15} />
-                      <span>
-                        {item.quantity} ({item.portions} portions) • {item.dietaryType}
-                      </span>
+                  <div className="dash-card-body">
+                    <div className="dash-card-title-row">
+                      <h3>{item.foodName}</h3>
                     </div>
-                    <div>
-                      <MapPin size={15} />
-                      <span>
-                        {item.areaName} — {item.fullAddress}
-                      </span>
-                    </div>
-                    <div>
-                      <CalendarClock size={15} />
-                      <span>Deadline: {formatDateTime(item.pickupDeadline)}</span>
-                    </div>
-                  </div>
 
-                  <div className="donation-card-actions">
-                    {canEdit && (
-                      <Link
-                        to={`/donate?edit=${item._id}`}
-                        className="btn btn-outline btn-sm"
-                      >
-                        <Edit3 size={14} /> Edit
-                      </Link>
+                    {item.description && (
+                      <p style={{ fontSize: '0.9rem', margin: 0 }}>
+                        {item.description}
+                      </p>
                     )}
-                    {canCancel && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        disabled={cancellingId === item._id}
-                        onClick={() => handleCancel(item._id, item.foodName)}
-                      >
-                        <XCircle size={14} />{' '}
-                        {cancellingId === item._id ? 'Cancelling...' : 'Cancel'}
-                      </button>
+
+                    <div className="donation-meta-list">
+                      <div>
+                        <Package size={15} />
+                        <span>
+                          {item.quantity} ({item.portions} portions)
+                        </span>
+                      </div>
+                      <div>
+                        <MapPin size={15} />
+                        <span>
+                          {item.areaName} — {item.fullAddress}
+                        </span>
+                      </div>
+                      <div>
+                        <CalendarClock size={15} />
+                        <span>Deadline: {formatDateTime(item.pickupDeadline)}</span>
+                      </div>
+                      {orgName && (
+                        <div>
+                          <Building2 size={15} />
+                          <span>Accepted by: {orgName}</span>
+                        </div>
+                      )}
+                      {item.delivery?.status && item.status !== 'Available' && (
+                        <div>
+                          <Truck size={15} />
+                          <span>
+                            Delivery: {item.delivery.status}
+                            {item.delivery.volunteer?.name
+                              ? ` (${item.delivery.volunteer.name})`
+                              : ''}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <DeliveryProgressTracker item={item} />
+
+                    <DeliveryProofGallery
+                      images={item.delivery?.proofImages}
+                      uploadedAt={item.delivery?.proofUploadedAt}
+                    />
+
+                    {item.status === 'Accepted' &&
+                      item.delivery?.status === 'Unassigned' && (
+                        <div
+                          className="alert alert-warning"
+                          style={{ margin: 0 }}
+                        >
+                          <AlertCircle
+                            size={17}
+                            style={{ flexShrink: 0, marginTop: '2px' }}
+                          />
+                          <div style={{ fontSize: '0.86rem' }}>
+                            {item.delivery.windowExpiresAt &&
+                            new Date(item.delivery.windowExpiresAt) <= new Date() ? (
+                              <strong>30-minute volunteer window elapsed:</strong>
+                            ) : (
+                              <strong>Awaiting volunteer (30-min window):</strong>
+                            )}{' '}
+                            You can choose self-delivery anytime if you prefer to
+                            deliver directly.
+                            <div style={{ marginTop: '0.5rem' }}>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                disabled={cancellingId === item._id}
+                                onClick={() =>
+                                  handleSelfDelivery(item._id, item.foodName)
+                                }
+                              >
+                                Choose Self-Delivery
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                    {item.review && (
+                      <div className="review-block" style={{ margin: 0 }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            marginBottom: '0.35rem',
+                            color: 'var(--color-forest)',
+                            fontWeight: 700,
+                          }}
+                        >
+                          <Star size={15} fill="#2E7D32" color="#2E7D32" />
+                          <span>
+                            {item.review.rating} / 5 Stars —{' '}
+                            {orgName || 'Organisation'}
+                          </span>
+                        </div>
+                        <p style={{ margin: '0 0 0.25rem', fontSize: '0.9rem' }}>
+                          {item.review.feedback}
+                        </p>
+                        <small style={{ color: 'var(--color-text-secondary)' }}>
+                          Reviewed: {formatDateTime(item.review.createdAt)}
+                        </small>
+                      </div>
+                    )}
+
+                    {(canEdit || canCancel) && (
+                      <div className="donation-card-actions">
+                        {canEdit && (
+                          <Link
+                            to={`/donate?edit=${item._id}`}
+                            className="btn btn-outline btn-sm"
+                          >
+                            <Edit3 size={14} /> Edit
+                          </Link>
+                        )}
+                        {canCancel && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={cancellingId === item._id}
+                            onClick={() => handleCancel(item._id, item.foodName)}
+                          >
+                            <XCircle size={14} />{' '}
+                            {cancellingId === item._id ? 'Cancelling...' : 'Cancel'}
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </article>

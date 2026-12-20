@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import api from '../../services/api';
+import { DonationImageGallery } from '../../components/dashboard/DashboardWidgets';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import DiscoveryMap from '../../components/donations/DiscoveryMap';
@@ -286,19 +287,16 @@ function FindFoodPage() {
 
                 return (
                   <article key={item._id} className="donation-card">
-                    {item.imageUrl && (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.foodName}
-                        style={{
-                          width: '100%',
-                          height: '160px',
-                          objectFit: 'cover',
-                          borderRadius: 'var(--radius-md)',
-                          marginBottom: '0.5rem',
-                        }}
-                      />
-                    )}
+                    <div
+                      style={{
+                        height: '165px',
+                        borderRadius: 'var(--radius-md)',
+                        overflow: 'hidden',
+                        marginBottom: '0.55rem',
+                      }}
+                    >
+                      <DonationImageGallery item={item} height="165px" />
+                    </div>
 
                     <div className="donation-card-top">
                       <span className="status-badge status-available">

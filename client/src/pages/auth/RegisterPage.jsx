@@ -179,7 +179,9 @@ function RegisterPage() {
           ? '/donor/dashboard'
           : data.user?.role === 'organisation'
             ? '/organisation/dashboard'
-            : '/';
+            : data.user?.role === 'volunteer'
+              ? '/volunteer/dashboard'
+              : '/';
       navigate(defaultDest, { replace: true });
     } catch (err) {
       const msg =

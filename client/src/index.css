@@ -349,7 +349,7 @@ p {
 }
 
 .form-input-error {
-  border-color: var(--color-forest);
+  border-color: #b91c1c;
 }
 
 .form-error {
@@ -357,7 +357,7 @@ p {
   margin-top: 0.35rem;
   font-size: 0.84rem;
   font-weight: 600;
-  color: var(--color-forest);
+  color: #b91c1c;
 }
 
 .form-hint {
@@ -419,4 +419,14 @@ p {
 .status-expired {
   background-color: var(--color-neutral-bg);
   color: var(--color-neutral);
+}
+
+@keyframes ahara-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-icon {
+  animation: ahara-spin 0.9s linear infinite;
 }

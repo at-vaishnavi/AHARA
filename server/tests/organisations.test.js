@@ -9,6 +9,7 @@ const app = require('../server');
 const connectDB = require('../config/db');
 const User = require('../models/User');
 const Donation = require('../models/Donation');
+const Review = require('../models/Review');
 
 function request(server, method, reqPath, body = null, token = null) {
   return new Promise((resolve, reject) => {
@@ -250,7 +251,7 @@ async function runTests() {
     const loserToken = race1.status === 200 ? org2Token : org1Token;
     console.log('PASS 7: Atomic acceptance allowed exactly one winner (200) and blocked duplicate claim (409)');
 
-    // 8. Private address visibility: winner sees fullAddress, loser does not
+    // 8. Exclusive acceptance & private address visibility: winner sees fullAddress, loser blocked (403) & hidden from feed
     const winnerView = await request(
       server,
       'GET',
@@ -268,11 +269,174 @@ async function runTests() {
       null,
       loserToken
     );
-    assert.strictEqual(loserView.status, 200);
-    assert.strictEqual(loserView.body.donation.fullAddress, undefined);
-    console.log('PASS 8: Private fullAddress revealed only to claiming organisation');
+    assert.strictEqual(loserView.status, 403);
 
-    // 9. Expired donation cannot be accepted
+    const loserFeed = await request(server, 'GET', '/api/donations', null, loserToken);
+    assert.ok(!loserFeed.body.donations.some((d) => d._id === donId2));
+    console.log('PASS 8: Exclusive acceptance blocks other orgs (403) and removes from available feed');
+
+    // 9. Collection workflow checks
+    const collectBeforeAccept = await request(
+      server,
+      'POST',
+      `/api/donations/${donId1}/collect`,
+      {},
+      org2Token
+    );
+    assert.strictEqual(collectBeforeAccept.status, 403); // not claimed by org2
+
+    const unrelatedCollect = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/collect`,
+      {},
+      loserToken
+    );
+    assert.strictEqual(unrelatedCollect.status, 403);
+
+    const distributeBeforeCollect = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/distribute`,
+      {},
+      winnerToken
+    );
+    assert.strictEqual(distributeBeforeCollect.status, 400);
+
+    const collectOk = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/collect`,
+      {},
+      winnerToken
+    );
+    assert.strictEqual(collectOk.status, 200);
+    assert.strictEqual(collectOk.body.donation.status, 'Collected');
+    assert.ok(collectOk.body.donation.collectedAt);
+
+    const dupCollect = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/collect`,
+      {},
+      winnerToken
+    );
+    assert.strictEqual(dupCollect.status, 409);
+    console.log('PASS 9: Collection enforces ownership, order, and blocks duplicates (409)');
+
+    // 10. Distribution workflow checks
+    const reviewBeforeDist = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/review`,
+      { rating: 5, feedback: 'Too early' },
+      winnerToken
+    );
+    assert.strictEqual(reviewBeforeDist.status, 400);
+
+    const unrelatedDist = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/distribute`,
+      {},
+      loserToken
+    );
+    assert.strictEqual(unrelatedDist.status, 403);
+
+    const distOk = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/distribute`,
+      {},
+      winnerToken
+    );
+    assert.strictEqual(distOk.status, 200);
+    assert.strictEqual(distOk.body.donation.status, 'Distributed');
+    assert.ok(distOk.body.donation.distributedAt);
+
+    const dupDist = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/distribute`,
+      {},
+      winnerToken
+    );
+    assert.strictEqual(dupDist.status, 409);
+    console.log('PASS 10: Distribution enforces collection prerequisite, ownership, and blocks duplicates');
+
+    // 11. Review workflow checks
+    const unrelatedReview = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/review`,
+      { rating: 5, feedback: 'Unrelated org' },
+      loserToken
+    );
+    assert.strictEqual(unrelatedReview.status, 403);
+
+    const badRating = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/review`,
+      { rating: 6, feedback: 'Out of range' },
+      winnerToken
+    );
+    assert.strictEqual(badRating.status, 400);
+
+    const emptyFeedback = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/review`,
+      { rating: 5, feedback: '  ' },
+      winnerToken
+    );
+    assert.strictEqual(emptyFeedback.status, 400);
+
+    const reviewOk = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/review`,
+      { rating: 5, feedback: 'Fresh, hot, and well packed for our shelter residents.' },
+      winnerToken
+    );
+    assert.strictEqual(reviewOk.status, 201);
+    assert.strictEqual(reviewOk.body.donation.status, 'Reviewed');
+    assert.strictEqual(reviewOk.body.review.rating, 5);
+
+    const dupReview = await request(
+      server,
+      'POST',
+      `/api/donations/${donId2}/review`,
+      { rating: 4, feedback: 'Duplicate attempt' },
+      winnerToken
+    );
+    assert.strictEqual(dupReview.status, 409);
+
+    const donorReviewView = await request(
+      server,
+      'GET',
+      `/api/donations/${donId2}/review`,
+      null,
+      donorToken
+    );
+    assert.strictEqual(donorReviewView.status, 200);
+    assert.strictEqual(donorReviewView.body.review.rating, 5);
+
+    const unrelatedReviewView = await request(
+      server,
+      'GET',
+      `/api/donations/${donId2}/review`,
+      null,
+      loserToken
+    );
+    assert.strictEqual(unrelatedReviewView.status, 403);
+
+    const donorMine = await request(server, 'GET', '/api/donations/mine', null, donorToken);
+    const reviewedDon = donorMine.body.donations.find((d) => d._id === donId2);
+    assert.ok(reviewedDon && reviewedDon.status === 'Reviewed' && reviewedDon.review.rating === 5);
+    console.log('PASS 11: Review validation, uniqueness (409), donor access (200), and privacy (403) verified');
+
+    // 12. Expired donation cannot be accepted
     const expDoc = await Donation.create({
       ...baseDonation,
       foodName: 'Expired Organisation Test (Untouched)',
@@ -292,9 +456,9 @@ async function runTests() {
       org2Token
     );
     assert.strictEqual(expAccept.status, 400);
-    console.log('PASS 9: Expired donation rejected on acceptance (400)');
+    console.log('PASS 12: Expired donation rejected on acceptance (400)');
 
-    // 10. Suspended organisation blocked
+    // 13. Suspended organisation blocked
     await User.updateOne({ email: org2Email }, { $set: { status: 'suspended' } });
     const suspAccept = await request(
       server,
@@ -304,11 +468,12 @@ async function runTests() {
       org2Token
     );
     assert.strictEqual(suspAccept.status, 403);
-    console.log('PASS 10: Suspended organisation blocked (403)');
+    console.log('PASS 13: Suspended organisation blocked (403)');
 
-    console.log('ALL 10 ORGANISATION INTEGRATION TESTS PASSED.');
+    console.log('ALL 13 ORGANISATION & LIFECYCLE INTEGRATION TESTS PASSED.');
   } finally {
     if (donationIds.length > 0) {
+      await Review.deleteMany({ donation: { $in: donationIds } }).catch(() => {});
       await Donation.deleteMany({ _id: { $in: donationIds } }).catch(() => {});
     }
     await User.deleteMany({

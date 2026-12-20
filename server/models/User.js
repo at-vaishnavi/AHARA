@@ -66,6 +66,10 @@ const userSchema = new mongoose.Schema(
     volunteerDetails: {
       serviceArea: { type: String, trim: true },
       transportMode: { type: String, trim: true },
+      location: {
+        lat: { type: Number, default: null },
+        lng: { type: Number, default: null },
+      },
     },
   },
   {

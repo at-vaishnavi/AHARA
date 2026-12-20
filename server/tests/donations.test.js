@@ -9,6 +9,7 @@ const app = require('../server');
 const connectDB = require('../config/db');
 const User = require('../models/User');
 const Donation = require('../models/Donation');
+const { removeLocalDonationPhoto } = require('../middleware/uploadMiddleware');
 
 function request(server, method, reqPath, body = null, token = null) {
   return new Promise((resolve, reject) => {
@@ -64,6 +65,7 @@ async function runTests() {
 
   let server;
   const createdIds = [];
+  const uploadedPaths = [];
 
   try {
     await connectDB();
@@ -375,8 +377,205 @@ async function runTests() {
     assert.strictEqual(doubleCancel.status, 400);
     console.log('PASS 15: Donor cancelled donation (200) and duplicate cancel rejected (400)');
 
-    console.log('ALL 15 DONATION INTEGRATION TESTS PASSED.');
+    // 16. Direct multipart food photo upload stores local file and serves it via /uploads
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const validForm = new FormData();
+    validForm.append('foodName', 'Fresh Jeera Rice');
+    validForm.append('description', 'Untouched catering rice');
+    validForm.append('category', 'Cooked Meal');
+    validForm.append('dietaryType', 'Vegetarian');
+    validForm.append('quantity', '2 trays');
+    validForm.append('portions', '15');
+    validForm.append('preparedAt', new Date(now - 20 * 60 * 1000).toISOString());
+    validForm.append('storageNeeds', 'Hot Case');
+    validForm.append('allergens', JSON.stringify(['Not sure / May contain traces']));
+    validForm.append('areaName', 'Koramangala');
+    validForm.append('fullAddress', '88 4th Block, Koramangala');
+    validForm.append('pickupStart', new Date(now + 10 * 60 * 1000).toISOString());
+    validForm.append('pickupDeadline', new Date(now + 4 * 60 * 60 * 1000).toISOString());
+    validForm.append('isUntouchedConfirmed', 'true');
+    validForm.append(
+      'foodPhoto',
+      new Blob([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], {
+        type: 'image/png',
+      }),
+      'meal.png'
+    );
+
+    const uploadRes = await fetch(`${baseUrl}/api/donations`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${donor1Token}` },
+      body: validForm,
+    });
+    const uploadJson = await uploadRes.json();
+    assert.strictEqual(uploadRes.status, 201);
+    assert.ok(
+      uploadJson.donation.imageUrl.startsWith('/uploads/donations/'),
+      'Expected uploaded imageUrl to start with /uploads/donations/'
+    );
+    createdIds.push(uploadJson.donation._id);
+    uploadedPaths.push(uploadJson.donation.imageUrl);
+
+    const staticFileRes = await fetch(`${baseUrl}${uploadJson.donation.imageUrl}`);
+    assert.strictEqual(staticFileRes.status, 200);
+    console.log('PASS 16: Multipart food photo upload stored and served via /uploads (201/200)');
+
+    // 17. Invalid file type and oversized (> 5 MB) photo uploads rejected (400)
+    const badTypeForm = new FormData();
+    badTypeForm.append('foodName', 'Bad Photo Test');
+    badTypeForm.append(
+      'foodPhoto',
+      new Blob(['not an image'], { type: 'text/plain' }),
+      'notes.txt'
+    );
+    const badTypeRes = await fetch(`${baseUrl}/api/donations`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${donor1Token}` },
+      body: badTypeForm,
+    });
+    assert.strictEqual(badTypeRes.status, 400);
+
+    const bigForm = new FormData();
+    bigForm.append('foodName', 'Oversized Photo Test');
+    bigForm.append(
+      'foodPhoto',
+      new Blob([Buffer.alloc(5 * 1024 * 1024 + 64, 1)], { type: 'image/jpeg' }),
+      'huge.jpg'
+    );
+    const bigRes = await fetch(`${baseUrl}/api/donations`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${donor1Token}` },
+      body: bigForm,
+    });
+    assert.strictEqual(bigRes.status, 400);
+    console.log('PASS 17: Invalid file type and >5MB food photo uploads rejected (400)');
+
+    // Helper to build valid multipart donation FormData with N PNG files
+    const buildMultiPhotoForm = (name, count, fieldName = 'foodPhotos') => {
+      const f = new FormData();
+      f.append('foodName', name);
+      f.append('description', 'Freshly packed untouched catering food');
+      f.append('category', 'Cooked Meal');
+      f.append('dietaryType', 'Vegetarian');
+      f.append('quantity', '3 trays');
+      f.append('portions', '20');
+      f.append('preparedAt', new Date(now - 20 * 60 * 1000).toISOString());
+      f.append('storageNeeds', 'Hot Case');
+      f.append('allergens', JSON.stringify(['Not sure / May contain traces']));
+      f.append('areaName', 'Indiranagar');
+      f.append('fullAddress', '100 Feet Road, Indiranagar');
+      f.append('pickupStart', new Date(now + 10 * 60 * 1000).toISOString());
+      f.append('pickupDeadline', new Date(now + 4 * 60 * 60 * 1000).toISOString());
+      f.append('isUntouchedConfirmed', 'true');
+      for (let i = 0; i < count; i += 1) {
+        f.append(
+          fieldName,
+          new Blob([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, i])], {
+            type: 'image/png',
+          }),
+          `dish-${i + 1}.png`
+        );
+      }
+      return f;
+    };
+
+    // 18. Uploading 2, 3, 4, and 5 images succeeds and serves all files
+    let fivePhotoDonation = null;
+    for (const count of [2, 3, 4, 5]) {
+      // eslint-disable-next-line no-await-in-loop
+      const multiRes = await fetch(`${baseUrl}/api/donations`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${donor1Token}` },
+        body: buildMultiPhotoForm(`Multi Dish ${count}`, count),
+      });
+      // eslint-disable-next-line no-await-in-loop
+      const multiJson = await multiRes.json();
+      assert.strictEqual(multiRes.status, 201);
+      assert.strictEqual(multiJson.donation.imageUrls.length, count);
+      assert.strictEqual(multiJson.donation.imageUrl, multiJson.donation.imageUrls[0]);
+      createdIds.push(multiJson.donation._id);
+      uploadedPaths.push(...multiJson.donation.imageUrls);
+      if (count === 5) {
+        fivePhotoDonation = multiJson.donation;
+      }
+    }
+    console.log('PASS 18: Uploading 2, 3, 4, and 5 images succeeded (201)');
+
+    // 19. Uploading 6 images rejected with 400
+    const sixRes = await fetch(`${baseUrl}/api/donations`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${donor1Token}` },
+      body: buildMultiPhotoForm('Too Many Photos', 6),
+    });
+    assert.strictEqual(sixRes.status, 400);
+    console.log('PASS 19: Uploading 6 images rejected with 400');
+
+    // 20. Editing donation: preserves existing images without new files, removes 1 & adds replacement
+    const keepUnchangedForm = buildMultiPhotoForm('Multi Dish 5 Edited', 0);
+    const keepRes = await fetch(`${baseUrl}/api/donations/${fivePhotoDonation._id}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${donor1Token}` },
+      body: keepUnchangedForm,
+    });
+    const keepJson = await keepRes.json();
+    assert.strictEqual(keepRes.status, 200);
+    assert.strictEqual(keepJson.donation.imageUrls.length, 5);
+
+    const removedUrl = fivePhotoDonation.imageUrls[0];
+    const keptSubset = fivePhotoDonation.imageUrls.slice(1);
+    const replaceForm = buildMultiPhotoForm('Multi Dish 5 Replaced', 1);
+    replaceForm.append('keptImageUrls', JSON.stringify(keptSubset));
+
+    const replaceRes = await fetch(`${baseUrl}/api/donations/${fivePhotoDonation._id}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${donor1Token}` },
+      body: replaceForm,
+    });
+    const replaceJson = await replaceRes.json();
+    assert.strictEqual(replaceRes.status, 200);
+    assert.strictEqual(replaceJson.donation.imageUrls.length, 5);
+    assert.ok(!replaceJson.donation.imageUrls.includes(removedUrl));
+    uploadedPaths.push(...replaceJson.donation.imageUrls);
+
+    const removedFileCheck = await fetch(`${baseUrl}${removedUrl}`);
+    assert.strictEqual(removedFileCheck.status, 404);
+    console.log('PASS 20: Editing preserved existing images, removed 1, added replacement, and cleaned up unused file');
+
+    // 21. Legacy donation with only imageUrl (no imageUrls) still retrieves cleanly
+    const legacyDoc = await Donation.create({
+      foodName: 'Legacy Sambar Rice',
+      description: 'Legacy single imageUrl record',
+      category: 'Cooked Meal',
+      quantity: '1 vessel',
+      portions: 10,
+      dietaryType: 'Vegetarian',
+      preparedAt: new Date(now - 25 * 60 * 1000),
+      storageNeeds: 'Hot Case',
+      allergens: ['Not sure / May contain traces'],
+      imageUrl: 'https://example.com/legacy-sambar.jpg',
+      areaName: 'Jayanagar',
+      fullAddress: '12 4th Block, Jayanagar',
+      pickupStart: new Date(now + 10 * 60 * 1000),
+      pickupDeadline: new Date(now + 4 * 60 * 60 * 1000),
+      isUntouchedConfirmed: true,
+      donor: d1.body.user._id || d1.body.user.id,
+      status: 'Available',
+    });
+    createdIds.push(legacyDoc._id);
+    const legacyGet = await request(
+      server,
+      'GET',
+      `/api/donations/${legacyDoc._id}`,
+      null,
+      donor1Token
+    );
+    assert.strictEqual(legacyGet.status, 200);
+    assert.strictEqual(legacyGet.body.donation.imageUrl, 'https://example.com/legacy-sambar.jpg');
+    console.log('PASS 21: Legacy donation with single imageUrl retrieved cleanly (200)');
+
+    console.log('ALL 21 DONATION INTEGRATION TESTS PASSED.');
   } finally {
+    uploadedPaths.forEach((p) => removeLocalDonationPhoto(p));
     if (createdIds.length > 0) {
       await Donation.deleteMany({ _id: { $in: createdIds } }).catch(() => {});
     }

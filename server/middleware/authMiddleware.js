@@ -104,8 +104,28 @@ function requireVerifiedOrganisation(req, res, next) {
   return next();
 }
 
+/**
+ * Restricts route access to active volunteers.
+ */
+function requireActiveVolunteer(req, res, next) {
+  if (!req.user || req.user.role !== 'volunteer') {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Only volunteers can perform this action.',
+    });
+  }
+  if (req.user.status !== 'active') {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Your volunteer account is not active.',
+    });
+  }
+  return next();
+}
+
 module.exports = {
   authenticateToken,
   authorizeRoles,
   requireVerifiedOrganisation,
+  requireActiveVolunteer,
 };
