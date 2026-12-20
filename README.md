@@ -29,6 +29,12 @@ AHARA aims to make food redistribution simple, accessible and free.
 - Provide food quantity, dietary information and collection deadlines.
 - Select pickup locations using GPS or manual map selection.
 - Track donation and delivery progress.
+Donor 1
+<img width="1916" height="951" alt="image" src="https://github.com/user-attachments/assets/3778b6dd-70c6-4bf3-a235-b31dfe010063" />
+
+Donor 2
+<img width="1885" height="962" alt="image" src="https://github.com/user-attachments/assets/4df8544b-8bf7-471c-af82-7a8ffe29b438" />
+
 
 ### Recipient Organisation
 - Manage organisation profile and food requirements.
@@ -37,12 +43,37 @@ AHARA aims to make food redistribution simple, accessible and free.
 - Accept or reject suitable donations.
 - Track assigned volunteers and delivery progress.
 - Confirm food receipt and record distribution.
+<img width="1897" height="961" alt="image" src="https://github.com/user-attachments/assets/64cfb875-4de3-4494-861e-6551fec38ff5" />
+<img width="1907" height="947" alt="image" src="https://github.com/user-attachments/assets/2dfc5fc6-da4a-4892-bb10-0da6a50663fc" />
+
+
 
 ### Volunteer
 - View available collection tasks.
 - Accept delivery assignments.
 - Update pickup and delivery statuses.
 - Access relevant collection and delivery information after assignment.
+<img width="1917" height="933" alt="image" src="https://github.com/user-attachments/assets/271bad71-4917-4cb9-97f8-3cf28e1505e3" />
+
+<img width="1876" height="937" alt="image" src="https://github.com/user-attachments/assets/8878fe00-19fa-44cc-96a4-c9b1c0d93640" />
+
+
+
+### Screenshots
+<img width="1887" height="832" alt="image" src="https://github.com/user-attachments/assets/3a76cdbb-df14-4c40-a0aa-884a9134ad64" />
+
+<img width="1895" height="885" alt="image" src="https://github.com/user-attachments/assets/4d697b70-74aa-45f0-a3a7-2977a149f695" />
+<img width="1892" height="945" alt="image" src="https://github.com/user-attachments/assets/7be109cc-0aac-4088-8d17-7cbea1f8c7bc" />
+<img width="1876" height="941" alt="image" src="https://github.com/user-attachments/assets/fbc1240e-923b-43f0-860b-8eda18374df7" />
+<img width="1896" height="963" alt="image" src="https://github.com/user-attachments/assets/3923d9e6-5e4a-4b74-a715-3ecab53afed7" />
+<img width="1900" height="965" alt="image" src="https://github.com/user-attachments/assets/2b1d27fc-314f-480b-9467-841d2ab78591" />
+<img width="1871" height="941" alt="image" src="https://github.com/user-attachments/assets/060bf47b-6d12-432a-b224-adb41fa174f7" />
+
+
+
+
+
+
 
 ### Additional Features
 - JWT-based authentication and role-based access.
