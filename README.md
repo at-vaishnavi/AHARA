@@ -12,6 +12,9 @@ The platform enables donors to share untouched, unserved surplus food, recipient
 
 AHARA aims to make food redistribution simple, accessible and free.
 
+### Project Demonstration Vedio
+
+
 ## Objectives
 
 - Reduce food wastage by redistributing surplus food.
@@ -19,6 +22,17 @@ AHARA aims to make food redistribution simple, accessible and free.
 - Enable volunteers to support food collection and delivery.
 - Provide transparent donation tracking.
 - Protect sensitive pickup location information.
+
+### Screenshots
+<img width="1887" height="832" alt="image" src="https://github.com/user-attachments/assets/3a76cdbb-df14-4c40-a0aa-884a9134ad64" />
+
+<img width="1895" height="885" alt="image" src="https://github.com/user-attachments/assets/4d697b70-74aa-45f0-a3a7-2977a149f695" />
+<img width="1892" height="945" alt="image" src="https://github.com/user-attachments/assets/7be109cc-0aac-4088-8d17-7cbea1f8c7bc" />
+<img width="1876" height="941" alt="image" src="https://github.com/user-attachments/assets/fbc1240e-923b-43f0-860b-8eda18374df7" />
+<img width="1896" height="963" alt="image" src="https://github.com/user-attachments/assets/3923d9e6-5e4a-4b74-a715-3ecab53afed7" />
+<img width="1900" height="965" alt="image" src="https://github.com/user-attachments/assets/2b1d27fc-314f-480b-9467-841d2ab78591" />
+<img width="1871" height="941" alt="image" src="https://github.com/user-attachments/assets/060bf47b-6d12-432a-b224-adb41fa174f7" />
+
 
 ## Key Features
 
@@ -56,22 +70,6 @@ Donor 2
 <img width="1917" height="933" alt="image" src="https://github.com/user-attachments/assets/271bad71-4917-4cb9-97f8-3cf28e1505e3" />
 
 <img width="1876" height="937" alt="image" src="https://github.com/user-attachments/assets/8878fe00-19fa-44cc-96a4-c9b1c0d93640" />
-
-
-
-### Screenshots
-<img width="1887" height="832" alt="image" src="https://github.com/user-attachments/assets/3a76cdbb-df14-4c40-a0aa-884a9134ad64" />
-
-<img width="1895" height="885" alt="image" src="https://github.com/user-attachments/assets/4d697b70-74aa-45f0-a3a7-2977a149f695" />
-<img width="1892" height="945" alt="image" src="https://github.com/user-attachments/assets/7be109cc-0aac-4088-8d17-7cbea1f8c7bc" />
-<img width="1876" height="941" alt="image" src="https://github.com/user-attachments/assets/fbc1240e-923b-43f0-860b-8eda18374df7" />
-<img width="1896" height="963" alt="image" src="https://github.com/user-attachments/assets/3923d9e6-5e4a-4b74-a715-3ecab53afed7" />
-<img width="1900" height="965" alt="image" src="https://github.com/user-attachments/assets/2b1d27fc-314f-480b-9467-841d2ab78591" />
-<img width="1871" height="941" alt="image" src="https://github.com/user-attachments/assets/060bf47b-6d12-432a-b224-adb41fa174f7" />
-
-
-
-
 
 
 
